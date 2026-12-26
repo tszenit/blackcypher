@@ -63,10 +63,10 @@ function draw(
   ctx.fillStyle = "#ffe2a0";
   ctx.fillRect(position * (w - 2), 0, 2, h);
 }
-type Track = CaseSchema["tracks"][number] & { file?: File };
+type Track = NonNullable<CaseSchema["tracks"]>[number] & { file?: File };
 export function AudioLab() {
   const { c, find, r } = useCase();
-  const [track, choose] = useState<Track>(c.tracks[0]),
+  const [track, choose] = useState<Track>(c.tracks![0]),
     [playing, play] = useState(false),
     [rate, speed] = useState(1),
     [reverse, invert] = useState(false),
@@ -247,7 +247,7 @@ export function AudioLab() {
         </section>
         <section className="card stack grow">
           <h2 className="accent">Audios del Caso</h2>
-          {c.tracks.map((t) => (
+          {c.tracks!.map((t) => (
             <Button
               key={t.name}
               className={

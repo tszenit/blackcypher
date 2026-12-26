@@ -1,7 +1,7 @@
 import { Investigation } from "./Investigation";
 import { CaseLaunchOverlay } from "./Launch";
 import { AnimatePresence, LayoutGroup } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Folder,
@@ -17,47 +17,56 @@ import {
   Minus,
   Square,
   X,
+  Sparkles,
+  type LucideIcon,
 } from "lucide-react";
 import { BlackCypherLogo, Button, Change, Modal, spring } from "./ui/base";
-import { useNav, tabs, useCase } from "./nav";
-import { label } from "./data/caseSchema";
+import { useNav, pageOf, useCase, type Page } from "./nav";
+import { label, sectionsOf } from "./data/caseSchema";
 import { Account, Backup } from "./Account";
-import { Admin } from "./Admin";
+import { Panel } from "./Panel";
 import { Friends } from "./Social";
-import { online } from "./service";
+import { getConfig, online } from "./service";
 import { ShieldCheck } from "lucide-react";
 import { Shop } from "./Shop";
-const main = [
-  "Mis Casos",
-  ...tabs,
-  "Respaldo PDF",
-  "Catálogo",
-  "Mi Cuenta",
-  "Amigos",
-] as const;
-const icons = [
-  Folder,
-  LayoutGrid,
-  FolderOpen,
-  AudioLines,
-  Users,
-  SquareTerminal,
-  FileText,
-  LibraryBig,
-  CircleUserRound,
-  Users,
-];
+const sectionIcons = {
+  Tablero: LayoutGrid,
+  Evidencias: FolderOpen,
+  Audios: AudioLines,
+  Sospechosos: Users,
+  Terminal: SquareTerminal,
+  Documentos: FileText,
+};
+type Item = [page: Page, icon: LucideIcon, title?: string, mobile?: string];
+const home: Item = ["Mis Casos", Folder],
+  store: Item = ["Catálogo", LibraryBig],
+  account: Item = ["Mi Cuenta", CircleUserRound, undefined, "Perfil"],
+  friends: Item = ["Amigos", Users];
+function Banner() {
+  const [text, set] = useState("");
+  useEffect(() => {
+    const show = (e: Event) => set((e as CustomEvent<string>).detail);
+    window.addEventListener("banner", show);
+    if (online) getConfig(true).catch(() => {});
+    return () => window.removeEventListener("banner", show);
+  }, []);
+  return text ? (
+    <div className="season card" role="note">
+      <Sparkles size={18} />
+      {text}
+    </div>
+  ) : null;
+}
 export function Shell() {
   const { page, launch, id } = useNav();
   const { c, r: record, user, go } = useCase();
   const r = c?.id === id ? record : undefined;
   const [mini, minimize] = useState(false),
     [focus, expand] = useState(false);
-  const playing = tabs.some((x) => x === page);
+  const sections = c?.id === id && r ? sectionsOf(c) : [];
+  const playing = sections.some((x) => pageOf(x) === page);
   const back = "Mis Casos";
-  function item(i: number, mobile = false) {
-    const t = main[i],
-      Icon = icons[i];
+  function item([t, Icon, title, short]: Item, mobile = false) {
     const selected = page === t;
     return (
       <Button
@@ -73,7 +82,7 @@ export function Shell() {
           />
         )}
         <Icon />
-        {mobile && i === 8 ? "Perfil" : t}
+        {(mobile && short) || title || t}
       </Button>
     );
   }
@@ -131,10 +140,15 @@ export function Shell() {
       </header>
       <LayoutGroup id="desktop">
         <aside>
-          {item(0)}
-          {item(7)}
-          {item(9)}
-          {r?.started && [1, 2, 3, 4, 5, 6].map((i) => item(i))}
+          {[home, store, friends].map((x) => item(x))}
+          {r?.started && (
+            <>
+              {sections.map((x) =>
+                item([pageOf(x), sectionIcons[x.kind], x.title]),
+              )}
+              {item(["Respaldo PDF", FileText])}
+            </>
+          )}
           <div className="flex-1" />
           {online && user.owner && (
             <Button
@@ -146,17 +160,18 @@ export function Shell() {
               Administración
             </Button>
           )}
-          {item(8)}
+          {item(account)}
         </aside>
       </LayoutGroup>
       <main className="workspace">
+        {!playing && page !== "Administración" && <Banner />}
         <Change id={page}>
           {page === "Mi Cuenta" ? (
             <Account />
           ) : page === "Amigos" ? (
             <Friends />
           ) : page === "Administración" && user.owner && online ? (
-            <Admin />
+            <Panel />
           ) : page === "Respaldo PDF" && c && r ? (
             <Backup />
           ) : playing && c && r ? (
@@ -167,7 +182,7 @@ export function Shell() {
         </Change>
       </main>
       {["Mis Casos", "Catálogo", "Mi Cuenta", "Amigos"].includes(page) && (
-        <nav>{[0, 7, 9, 8].map((i) => item(i, true))}</nav>
+        <nav>{[home, store, friends, account].map((x) => item(x, true))}</nav>
       )}
       {mini && (
         <Modal title="Black Cypher" close={() => minimize(false)}>

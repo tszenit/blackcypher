@@ -2,6 +2,7 @@
 // El expediente es efímero: vive solo en este archivo y nunca entra en la aplicación.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { schema } from "../server/schema.mjs";
+import { priceOf } from "../server/commerce.mjs";
 
 const evidence =
   "La cerradura del archivo se abrió a las 21:40 con la tarjeta del guardia, Iván Rojas. A esa hora él declaró estar en la entrada.";
@@ -94,16 +95,147 @@ const sample = schema.parse({
   },
 });
 
+// Segundo expediente: pagado, con secciones propias y sin terminal ni audios.
+const paid = schema.parse({
+  id: "PRUEBA-2",
+  title: "Cartas de prueba",
+  category: "Desaparición",
+  cover: "tower",
+  summary:
+    "Otro expediente de prueba, con una estructura distinta. Pide su precio para recorrer la compra.",
+  price: 9990,
+  kitPrice: 19990,
+  culprit: "Elena Ríos",
+  truth: "Elena escribió las tres cartas. La tinta es la misma.",
+  base: [{ title: "Informe", text: "Llegaron tres cartas sin firma." }],
+  suspects: [
+    { name: "Elena Ríos", role: "Vecina", story: "Nunca escribí una carta." },
+    { name: "Hugo Mena", role: "Cartero", story: "Solo las entregué." },
+  ],
+  sections: [
+    {
+      kind: "Documentos",
+      title: "Cartas",
+      docs: [
+        { title: "Primera carta", text: "Tinta azul. Sin fecha." },
+        { title: "Segunda carta", text: "Tinta azul. Matasellos del lunes." },
+      ],
+    },
+    {
+      kind: "Documentos",
+      title: "Peritajes",
+      docs: [
+        {
+          title: "Análisis de tinta",
+          text: "La tinta coincide con un lápiz hallado en casa de Elena Ríos.",
+        },
+      ],
+    },
+    { kind: "Sospechosos", title: "Testigos" },
+  ],
+});
+
 // Se ejecuta en el navegador y responde en memoria lo que respondería el servidor.
-function simulate(sample) {
+function simulate(samples, priceOf) {
   const user = {
     id: "BC-RECORRIDO",
     name: "Visita",
     email: "visita@example.org",
     owner: true,
+    terms: true,
+    marketing: true,
+    password: true,
   };
   let session = user;
-  const rows = [{ data: sample, published: true, revision: 1 }];
+  const rows = samples.map((data) => ({ data, published: true, revision: 1 }));
+  const now = Date.now(),
+    fail = (text) => {
+      throw Error(text);
+    };
+  const store = {
+    settings: {
+      business: "Empresa de prueba",
+      rut: "11.111.111-1",
+      address: "Dirección de prueba",
+      contact: "contacto@example.org",
+      shipping: 3500,
+      banner: "",
+    },
+    promos: [
+      {
+        id: 1,
+        name: "Año Nuevo",
+        type: "percent",
+        value: 20,
+        kind: "all",
+        cases: [],
+        coupon: "",
+        theme: "anio-nuevo",
+        banner: "Año Nuevo · 20 % en todos los casos",
+        starts: now - 86400000,
+        ends: now + 864000000,
+        active: true,
+      },
+    ],
+    orders: [
+      {
+        id: "BC0001PRUEBA",
+        email: "max@example.org",
+        name: "Max",
+        title: "Cartas de prueba",
+        kind: "kit",
+        amount: 19492,
+        promo: "Año Nuevo",
+        method: "Webpay",
+        status: "paid",
+        auth: "1213",
+        code: "PRUEB-A2345",
+        delivery: "Por preparar",
+        tracking: "",
+        note: "",
+        created: now - 3600000,
+        shipping: {
+          name: "Max",
+          phone: "+56 9 0000 0000",
+          address: "Calle de prueba 1",
+          comuna: "Ñuñoa",
+          region: "Metropolitana",
+        },
+      },
+    ],
+    codes: [],
+    mails: [],
+    users: ["Visita", "Luz", "Max"].map((name, i) => ({
+      id: ["BC-RECORRIDO", "BC-LUZ", "BC-MAX"][i],
+      name,
+      email: name.toLowerCase() + "@example.org",
+      owner: Number(!i),
+      marketing: Number(i < 2),
+      google: Number(i === 1),
+      created: now - i * 86400000,
+      orders: Number(i === 2),
+      spent: i === 2 ? 19492 : 0,
+    })),
+  };
+  const owned = new Set();
+  const live = () =>
+    store.promos.filter(
+      (p) =>
+        p.active && p.starts <= Date.now() && Date.now() < p.ends && !p.coupon,
+    );
+  const quote = (b) => {
+    const c = rows.find((r) => r.data.id === b.id).data,
+      kit = b.kind === "kit",
+      q = priceOf(
+        c,
+        kit ? "kit" : "digital",
+        store.promos,
+        Date.now(),
+        b.coupon,
+      ),
+      delivery = kit ? store.settings.shipping : 0;
+    return { ...q, delivery, total: q.total + delivery };
+  };
   let friends = [
     { id: "BC-LUZ", name: "Luz", state: "friend" },
     { id: "BC-MAX", name: "Max", state: "received" },
@@ -121,11 +253,79 @@ function simulate(sample) {
     catalog: () =>
       rows
         .filter((r) => r.published)
-        .map((r) => ({ ...r.data, available: true })),
+        .map(({ data: c }) => ({
+          ...c,
+          hasCode: !!c.solution,
+          available: !c.price || owned.has(c.id),
+          offers: {
+            digital: priceOf(c, "digital", store.promos, Date.now()),
+            kit: priceOf(c, "kit", store.promos, Date.now()),
+          },
+        })),
+    config: () => ({
+      ...store.settings,
+      theme: live().find((p) => p.theme)?.theme ?? "",
+      banner: live().find((p) => p.banner)?.banner ?? store.settings.banner,
+      google: false,
+      mail: false,
+      webpay: "integration",
+    }),
+    preferences: (b) => (session = Object.assign(user, b)),
+    purchases: () => [],
+    redeem(b) {
+      if (b.code.trim().toUpperCase() !== "PRUEB-A2345")
+        fail("El código no existe o ya se usó.");
+      owned.add("PRUEBA-2");
+      return true;
+    },
+    quote,
+    buy: () =>
+      fail(
+        "En el recorrido no se paga. Usa el código PRUEB-A2345 en Mi Cuenta para abrir este caso.",
+      ),
+    panel(b) {
+      const row = rows.find((r) => r.data.id === b.id),
+        order = store.orders.find((o) => o.id === b.id);
+      if (b.op === "settings") store.settings = b.data;
+      if (b.op === "price")
+        Object.assign(row.data, { price: b.price, kitPrice: b.kitPrice });
+      if (b.op === "promo") {
+        const old = store.promos.find((p) => p.id === b.data.id);
+        if (old) Object.assign(old, b.data);
+        else store.promos.unshift({ ...b.data, id: Date.now() });
+      }
+      if (b.op === "promo-delete")
+        store.promos = store.promos.filter((p) => p.id !== b.id);
+      if (b.op === "ship")
+        Object.assign(order, { delivery: b.delivery, tracking: b.tracking });
+      if (b.op === "refund") order.status = "refunded";
+      if (["codes", "order", "mail", "check"].includes(b.op))
+        fail("Esta acción funciona en la app conectada, no en el recorrido.");
+      const paid = store.orders.filter((o) => o.status === "paid");
+      return {
+        ...store,
+        cases: rows.map((r) => ({
+          id: r.data.id,
+          title: r.data.title,
+          price: r.data.price ?? 0,
+          kitPrice: r.data.kitPrice ?? 0,
+          published: r.published,
+        })),
+        totals: {
+          sales: paid.reduce((n, o) => n + o.amount, 0),
+          orders: paid.length,
+          pending: paid.filter((o) => o.delivery === "Por preparar").length,
+          users: store.users.length,
+          readers: 2,
+        },
+        ready: { google: false, mail: false, webpay: "integration" },
+      };
+    },
     verdict(b) {
       const c = rows.find((r) => r.data.id === b.id).data;
-      if (b.code === c.trap) return { outcome: "trap", text: c.falseEnding };
-      if (b.code === c.solution && b.person === c.culprit)
+      if (c.trap && b.code === c.trap)
+        return { outcome: "trap", text: c.falseEnding };
+      if ((!c.solution || b.code === c.solution) && b.person === c.culprit)
         return { outcome: "won", text: c.truth };
       return {
         outcome: "retry",
@@ -155,24 +355,27 @@ function simulate(sample) {
     },
   };
   const real = window.fetch.bind(window);
-  window.fetch = async (url, options) =>
-    String(url).startsWith("/api/")
-      ? new Response(
-          JSON.stringify(
-            actions[String(url).slice(5)](JSON.parse(options.body)),
-          ),
-        )
-      : real(url, options);
+  window.fetch = async (url, options) => {
+    if (!String(url).startsWith("/api/")) return real(url, options);
+    try {
+      const run = actions[String(url).slice(5)];
+      return new Response(JSON.stringify(run(JSON.parse(options.body))));
+    } catch (error) {
+      return new Response(JSON.stringify({ error: error.message }), {
+        status: 400,
+      });
+    }
+  };
 }
 
-const data = JSON.stringify(sample).replaceAll("<", "\\u003c");
+const data = JSON.stringify([sample, paid]).replaceAll("<", "\\u003c");
 mkdirSync("test-results", { recursive: true });
 writeFileSync(
   "test-results/Black-Cypher-recorrido.html",
   readFileSync("dist/Black-Cypher.html", "utf8").replace(
     "<head>",
     () =>
-      `<head><meta name="bc-service" content="online"><meta name="claude:search" content="Recorrido interactivo de Black Cypher, una aplicación oscura de investigación criminal ficticia. Permite abrir un expediente de prueba, revisar plano, evidencias, audios, sospechosos y terminal, y enviar un veredicto."><script>(${simulate})(${data})</script>`,
+      `<head><meta name="bc-service" content="online"><meta name="claude:search" content="Recorrido interactivo de Black Cypher, una aplicación oscura de investigación criminal ficticia. Permite abrir un expediente de prueba, revisar plano, evidencias, audios, sospechosos y terminal, y enviar un veredicto."><script>(${simulate})(${data},${priceOf})</script>`,
   ),
 );
 console.log("test-results/Black-Cypher-recorrido.html");

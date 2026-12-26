@@ -1,17 +1,12 @@
 import { useStore } from "./store";
 import { create } from "zustand";
-import { catalog } from "./data/caseSchema";
+import { catalog, sectionsOf, type Section } from "./data/caseSchema";
 import { useAccount, type RecordData } from "./store";
-export const tabs = [
-  "Tablero",
-  "Evidencias",
-  "Audios",
-  "Sospechosos",
-  "Terminal",
-] as const;
-export type Tab = (typeof tabs)[number];
+// Solo la sección Documentos puede repetirse, por eso se distingue por su título.
+export const pageOf = (s: Section) =>
+  s.kind === "Documentos" ? (`Sección:${s.title}` as const) : s.kind;
 export type Page =
-  | Tab
+  | ReturnType<typeof pageOf>
   | "Mis Casos"
   | "Amigos"
   | "Administración"
@@ -50,7 +45,7 @@ export function useCase() {
   function enter() {
     patch({ started: true });
     useNav.setState({ launch: true });
-    go("Tablero");
+    go(pageOf(sectionsOf(c)[0]));
   }
   function find(key: string) {
     const current = useStore.getState().accounts[user.email]?.cases[id];

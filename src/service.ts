@@ -4,7 +4,37 @@ export type Profile = {
   name: string;
   email: string;
   owner: boolean;
+  marketing?: boolean;
+  terms?: boolean;
+  password?: boolean;
 };
+export type Config = {
+  business: string;
+  rut: string;
+  address: string;
+  contact: string;
+  shipping: number;
+  theme: string;
+  banner: string;
+  google: boolean;
+  mail: boolean;
+  webpay: string;
+};
+export const pesos = (n: number) => "$" + n.toLocaleString("es-CL");
+let config: Promise<Config> | undefined;
+export function getConfig(fresh = false) {
+  if (fresh || !config) {
+    config = request<Config>("config");
+    config.then(
+      (c) => {
+        document.documentElement.dataset.season = c.theme;
+        window.dispatchEvent(new CustomEvent("banner", { detail: c.banner }));
+      },
+      () => (config = undefined),
+    );
+  }
+  return config;
+}
 export function message(err: unknown) {
   return err instanceof Error
     ? err.message

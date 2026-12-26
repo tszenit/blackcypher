@@ -1,16 +1,52 @@
-import { useState } from "react";
-import { RefreshCw, UsersRound, ArrowRight, FolderOpen } from "lucide-react";
-import { catalog, label, type CaseSchema } from "./data/caseSchema";
+import { useEffect, useState } from "react";
+import {
+  RefreshCw,
+  Package,
+  UsersRound,
+  ArrowRight,
+  FolderOpen,
+} from "lucide-react";
+import { catalog, label, sectionsOf, type CaseSchema } from "./data/caseSchema";
 import { Button } from "./ui/base";
-import { useCase, percent, useNav } from "./nav";
+import { useCase, percent, useNav, pageOf } from "./nav";
 import { loadCatalog } from "./store";
-import { message, online } from "./service";
+import { message, online, pesos } from "./service";
+import { Checkout } from "./Checkout";
 
+const results: Record<string, string> = {
+  aprobado: "Pago aprobado. El caso ya es tuyo.",
+  sobre:
+    "Pago aprobado. Prepararemos tu sobre; revisa el despacho en Mi Cuenta.",
+  rechazado: "Webpay rechazó el pago. No se hizo ningún cobro.",
+  anulado: "Cancelaste el pago. No se hizo ningún cobro.",
+  pendiente:
+    "Estamos confirmando tu pago con Webpay. Escríbenos si no aparece en unos minutos.",
+};
+// Webpay vuelve con ?pago=… y el aviso se muestra una sola vez.
+let notice = online
+  ? (results[new URLSearchParams(location.search).get("pago") ?? ""] ?? "")
+  : "";
+if (notice) history.replaceState(null, "", "/");
+function Price({ c, kind }: { c: CaseSchema; kind: "digital" | "kit" }) {
+  const o = c.offers?.[kind];
+  if (!o) return null;
+  return (
+    <>
+      {o.total < o.base && <s>{pesos(o.base)}</s>} {pesos(o.total)}
+    </>
+  );
+}
 export function Shop({ library }: { library: boolean }) {
   const { user, go, update } = useCase();
   const [busy, wait] = useState(false),
-    [info, set] = useState("");
-  const list = catalog.filter((x) => !library || user.cases[x.id]);
+    [info, set] = useState(notice),
+    [buying, buy] = useState<{ c: CaseSchema; kind: "digital" | "kit" }>();
+  useEffect(() => {
+    notice = "";
+  }, []);
+  const list = catalog.filter(
+    (x) => !library || user.cases[x.id] || (x.price > 0 && x.available),
+  );
   async function refresh() {
     wait(true);
     try {
@@ -48,7 +84,7 @@ export function Shop({ library }: { library: boolean }) {
       });
     if (record?.started) {
       useNav.setState({ launch: true });
-      go("Tablero", x.id);
+      go(pageOf(sectionsOf(x)[0]), x.id);
     } else go("Respaldo PDF", x.id);
   }
   return (
@@ -67,7 +103,11 @@ export function Shop({ library }: { library: boolean }) {
           </Button>
         )}
       </div>
-      {info && <small role="status">{info}</small>}
+      {info && (
+        <div role="status" className="card accent">
+          {info}
+        </div>
+      )}
       {!list.length ? (
         <>
           <section className="card upcoming">
@@ -150,11 +190,13 @@ export function Shop({ library }: { library: boolean }) {
                 <div className="stack">
                   <div className="row flex-wrap">
                     <span className="badge">
-                      {item?.solved
-                        ? "RESUELTO"
-                        : item?.started
-                          ? "EN CURSO"
-                          : "DISPONIBLE"}
+                      {!x.available
+                        ? x.offers?.digital.promo || "EN VENTA"
+                        : item?.solved
+                          ? "RESUELTO"
+                          : item?.started
+                            ? "EN CURSO"
+                            : "DISPONIBLE"}
                     </span>
                     <small>{x.category}</small>
                   </div>
@@ -167,15 +209,45 @@ export function Shop({ library }: { library: boolean }) {
                       max={100}
                     />
                   )}
-                  <Button className="primary" onClick={() => view(x)}>
-                    {item?.started ? "Abrir caso" : "Ver expediente"}
-                    <ArrowRight size={17} />
-                  </Button>
+                  {x.available ? (
+                    <Button className="primary" onClick={() => view(x)}>
+                      {item?.started ? "Abrir caso" : "Ver expediente"}
+                      <ArrowRight size={17} />
+                    </Button>
+                  ) : (
+                    <Button
+                      className="primary"
+                      onClick={() => buy({ c: x, kind: "digital" })}
+                    >
+                      <span>
+                        Comprar acceso · <Price c={x} kind="digital" />
+                      </span>
+                    </Button>
+                  )}
+                  {!library && !!x.kitPrice && (
+                    <Button onClick={() => buy({ c: x, kind: "kit" })}>
+                      <Package size={17} />
+                      <span>
+                        Sobre físico · <Price c={x} kind="kit" />
+                      </span>
+                    </Button>
+                  )}
                 </div>
               </section>
             );
           })}
         </div>
+      )}
+      {buying && (
+        <Checkout
+          {...buying}
+          close={() => buy(undefined)}
+          done={async (text) => {
+            buy(undefined);
+            await refresh();
+            set(text);
+          }}
+        />
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 // Une el HTML, los scripts, los estilos, las fuentes y la imagen en dist/Black-Cypher.html.
 import { readFileSync, writeFileSync } from "node:fs";
-const mime = { woff2: "font/woff2", png: "image/png" };
+const mime = { woff2: "font/woff2", png: "image/png", jpg: "image/jpeg" };
 const embed = (path) =>
   `data:${mime[path.split(".").pop()]};base64,` +
   readFileSync("dist" + path).toString("base64");

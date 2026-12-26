@@ -45,6 +45,7 @@ export async function register(page, name, email, password) {
   await page.getByLabel("Correo electrónico").fill(email);
   await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByLabel("Repite tu contraseña", { exact: true }).fill(password);
+  await page.getByLabel(/Tengo 14 años/).check();
   await button(page, "Crear mi cuenta").click();
   await page.getByRole("heading", { name: "Mis casos" }).waitFor();
 }
@@ -52,7 +53,7 @@ export function temporary() {
   const dir = mkdtempSync(join(tmpdir(), "blackcypher-"));
   return { dir, clean: () => rmSync(dir, { recursive: true, force: true }) };
 }
-export async function serve(port, dir) {
+export async function serve(port, dir, env = {}) {
   const child = spawn(process.execPath, ["release/server.mjs"], {
     env: {
       ...process.env,
@@ -60,6 +61,7 @@ export async function serve(port, dir) {
       DATA_DIR: dir,
       APP_ORIGIN: "",
       HOST: "127.0.0.1",
+      ...env,
     },
     stdio: ["ignore", "pipe", "inherit"],
   });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AccountForm,
   NewPasswordFields,
@@ -7,10 +7,103 @@ import {
 import { motion } from "framer-motion";
 import { ArrowRight, ShieldCheck, AlertCircle } from "lucide-react";
 import { BlackCypherLogo, Button, Password, spring } from "./ui/base";
-import { authenticate, temporary } from "./store";
-import { message, online } from "./service";
+import { authenticate, connect, temporary } from "./store";
+import {
+  getConfig,
+  message,
+  online,
+  request,
+  type Config,
+  type Profile,
+} from "./service";
+import { LegalLinks } from "./Legal";
+
+const GoogleMark = () => (
+  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+    <path
+      fill="#4285F4"
+      d="M45 24.5c0-1.6-.1-2.7-.4-4H24v7.500h12c-.2 2-1.600 5-4.600 7l7 5.500c4.200-3.900 6.600-9.600 6.600-16z"
+    />
+    <path
+      fill="#34A853"
+      d="M24 46c6 0 11-2 14.600-5.300l-7-5.500c-1.900 1.300-4.400 2.200-7.600 2.200-5.900 0-10.800-3.900-12.600-9.200l-7.200 5.600C7.800 41 15.300 46 24 46z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M11.400 28.200a13.500 13.500 0 0 1 0-8.500l-7.200-5.600a22 22 0 0 0 0 19.700z"
+    />
+    <path
+      fill="#EA4335"
+      d="M24 10.500c4.200 0 7 1.800 8.600 3.300l6.300-6.100C35 4.100 30 2 24 2 15.300 2 7.800 7 4.200 14.100l7.200 5.600c1.800-5.300 6.700-9.200 12.600-9.200z"
+    />
+  </svg>
+);
+// Recuperación de contraseña: pide el correo o, con el enlace recibido, la clave nueva.
+function Recover({ token, back }: { token: string; back: () => void }) {
+  const check = usePasswordCheck();
+  const [text, say] = useState(""),
+    [busy, wait] = useState(false);
+  return (
+    <AccountForm
+      noValidate
+      className="card active stack"
+      onInput={(e) => token && check.preview(e.currentTarget)}
+      onAction={async (form) => {
+        if (busy) return;
+        const data = new FormData(form);
+        if (token && check.validate(data)) return;
+        wait(true);
+        try {
+          if (token) {
+            await connect(
+              await request<Profile>("reset", {
+                token,
+                password: data.get("password"),
+              }),
+            );
+            history.replaceState(null, "", "/");
+          } else {
+            await request("forgot", { email: data.get("email") });
+            say(
+              "Si ese correo tiene una cuenta, recibirás un enlace en unos minutos.",
+            );
+          }
+        } catch (e) {
+          say(message(e));
+        } finally {
+          wait(false);
+        }
+      }}
+    >
+      <h2>{token ? "Crea una contraseña nueva" : "Recupera tu cuenta"}</h2>
+      {token ? (
+        <NewPasswordFields state={check.state} />
+      ) : (
+        <label>
+          Correo electrónico
+          <input name="email" type="email" autoComplete="username" />
+        </label>
+      )}
+      {text && <p role="status">{text}</p>}
+      <Button type="submit" className="primary" disabled={busy}>
+        {token ? "Guardar y entrar" : "Enviar enlace"}
+      </Button>
+      <Button className="link" onClick={back}>
+        Volver
+      </Button>
+    </AccountForm>
+  );
+}
 
 export function AuthScreen() {
+  const [config, configure] = useState<Config>(),
+    [recover, forgot] = useState(false),
+    [token, use] = useState(
+      online ? (location.hash.match(/^#clave=([0-9a-f]+)$/)?.[1] ?? "") : "",
+    );
+  useEffect(() => {
+    if (online) getConfig().then(configure, () => {});
+  }, []);
   const [signup, toggle] = useState(true),
     [error, set] = useState(""),
     [busy, wait] = useState(false),
@@ -52,11 +145,16 @@ export function AuthScreen() {
       );
     if (invalidPassword) return problem(invalidPassword);
     if (!pwd) return problem("password", "Ingresa tu contraseña.");
+    if (signup && !data.get("terms"))
+      return problem(
+        "terms",
+        "Acepta los Términos y la Política de privacidad para continuar.",
+      );
     mark("");
     wait(true);
     set("");
     try {
-      await authenticate(signup, name, addr, pwd);
+      await authenticate(signup, name, addr, pwd, data.has("marketing"));
     } catch (err) {
       set(message(err));
     } finally {
@@ -86,107 +184,160 @@ export function AuthScreen() {
               : "Qué bueno tenerte de vuelta"}
           </p>
         </div>
-        <div className="segments">
-          {["Iniciar sesión", "Crear cuenta"].map((t, i) => (
-            <Button
-              disabled={busy}
-              key={t}
-              aria-pressed={!!i === signup}
-              onClick={() => !!i !== signup && change()}
+        {recover || token ? (
+          <Recover
+            token={token}
+            back={() => {
+              forgot(false);
+              use("");
+              history.replaceState(null, "", "/");
+            }}
+          />
+        ) : (
+          <>
+            <div className="segments">
+              {["Iniciar sesión", "Crear cuenta"].map((t, i) => (
+                <Button
+                  disabled={busy}
+                  key={t}
+                  aria-pressed={!!i === signup}
+                  onClick={() => !!i !== signup && change()}
+                >
+                  {!!i === signup && (
+                    <motion.span
+                      className="indicator gold"
+                      layoutId="auth"
+                      transition={spring}
+                    />
+                  )}
+                  {t}
+                </Button>
+              ))}
+            </div>
+            <AccountForm
+              noValidate
+              className="card active stack"
+              onAction={access}
+              aria-busy={busy}
+              onInput={(e) => {
+                set("");
+                mark("");
+                if (signup) check.preview(e.currentTarget);
+              }}
             >
-              {!!i === signup && (
-                <motion.span
-                  className="indicator gold"
-                  layoutId="auth"
-                  transition={spring}
+              {signup && (
+                <label>
+                  Nombre o alias
+                  <input
+                    name="name"
+                    aria-invalid={field === "name" || undefined}
+                    aria-describedby={
+                      field === "name" ? "access-error" : undefined
+                    }
+                    placeholder="Cómo quieres que te llamemos"
+                    autoComplete="nickname"
+                    required
+                    maxLength={60}
+                  />
+                </label>
+              )}
+              {field === "name" && error && (
+                <small id="access-error" className="field-error" role="alert">
+                  {error}
+                </small>
+              )}
+              <label>
+                Correo electrónico
+                <input
+                  name="email"
+                  aria-invalid={field === "email" || undefined}
+                  aria-describedby={
+                    field === "email" ? "access-error" : undefined
+                  }
+                  type="email"
+                  value={email}
+                  placeholder="nombre@dominio.cl"
+                  onChange={(e) => changeEmail(e.target.value)}
+                  autoCapitalize="none"
+                  required
+                  autoComplete="username"
+                  maxLength={254}
+                />
+              </label>
+              {field === "email" && error && (
+                <small id="access-error" className="field-error" role="alert">
+                  {error}
+                </small>
+              )}
+              {signup ? (
+                <NewPasswordFields state={check.state} />
+              ) : (
+                <Password
+                  invalid={field === "password"}
+                  description={field === "password" ? "access-error" : ""}
                 />
               )}
-              {t}
-            </Button>
-          ))}
+              {signup && (
+                <>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      name="terms"
+                      aria-invalid={field === "terms" || undefined}
+                    />
+                    Tengo 14 años o más y acepto los Términos y la Política de
+                    privacidad
+                  </label>
+                  {online && (
+                    <label className="check">
+                      <input type="checkbox" name="marketing" />
+                      Quiero recibir novedades y promociones por correo
+                    </label>
+                  )}
+                </>
+              )}
+              {error && field !== "email" && field !== "name" && (
+                <div id="access-error" role="alert" className="form-error">
+                  <AlertCircle size={18} />
+                  {error}
+                </div>
+              )}
+              <Button type="submit" disabled={busy} className="primary">
+                {busy
+                  ? signup
+                    ? "Creando tu cuenta…"
+                    : "Verificando…"
+                  : signup
+                    ? "Crear mi cuenta"
+                    : "Entrar a Black Cypher"}
+                <ArrowRight size={18} />
+              </Button>
+              {config?.google && (
+                <>
+                  <div className="divider">o</div>
+                  <Button onClick={() => location.assign("/google")}>
+                    <GoogleMark />
+                    Continuar con Google
+                  </Button>
+                </>
+              )}
+              {!signup && config?.mail && (
+                <Button className="link" onClick={() => forgot(true)}>
+                  Olvidé mi contraseña
+                </Button>
+              )}
+            </AccountForm>
+            <small className="text-center">
+              {signup ? "¿Ya tienes cuenta?" : "¿Primera vez aquí?"}{" "}
+              <Button className="link" onClick={change}>
+                {signup ? "Inicia sesión" : "Crea tu cuenta"}
+              </Button>
+            </small>
+          </>
+        )}
+        <div className="flex justify-center">
+          <LegalLinks />
         </div>
-        <AccountForm
-          noValidate
-          className="card active stack"
-          onAction={access}
-          aria-busy={busy}
-          onInput={(e) => {
-            set("");
-            mark("");
-            if (signup) check.preview(e.currentTarget);
-          }}
-        >
-          {signup && (
-            <label>
-              Nombre o alias
-              <input
-                name="name"
-                aria-invalid={field === "name" || undefined}
-                aria-describedby={field === "name" ? "access-error" : undefined}
-                placeholder="Cómo quieres que te llamemos"
-                autoComplete="nickname"
-                required
-                maxLength={60}
-              />
-            </label>
-          )}
-          {field === "name" && error && (
-            <small id="access-error" className="field-error" role="alert">
-              {error}
-            </small>
-          )}
-          <label>
-            Correo electrónico
-            <input
-              name="email"
-              aria-invalid={field === "email" || undefined}
-              aria-describedby={field === "email" ? "access-error" : undefined}
-              type="email"
-              value={email}
-              placeholder="nombre@dominio.cl"
-              onChange={(e) => changeEmail(e.target.value)}
-              autoCapitalize="none"
-              required
-              autoComplete="username"
-              maxLength={254}
-            />
-          </label>
-          {field === "email" && error && (
-            <small id="access-error" className="field-error" role="alert">
-              {error}
-            </small>
-          )}
-          {signup ? (
-            <NewPasswordFields state={check.state} />
-          ) : (
-            <Password
-              invalid={field === "password"}
-              description={field === "password" ? "access-error" : ""}
-            />
-          )}
-          {error && field !== "email" && field !== "name" && (
-            <div id="access-error" role="alert" className="form-error">
-              <AlertCircle size={18} />
-              {error}
-            </div>
-          )}
-          <Button type="submit" disabled={busy} className="primary">
-            {busy
-              ? signup
-                ? "Creando tu cuenta…"
-                : "Verificando…"
-              : signup
-                ? "Crear mi cuenta"
-                : "Entrar a Black Cypher"}
-            <ArrowRight size={18} />
-          </Button>
-        </AccountForm>
-        <small className="text-center">
-          {signup ? "¿Ya tienes cuenta?" : "¿Primera vez aquí?"}{" "}
-          <Button className="link" onClick={change}>
-            {signup ? "Inicia sesión" : "Crea tu cuenta"}
-          </Button>
-        </small>
         <small className={temporary ? "mode memory-warning" : "mode"}>
           <ShieldCheck size={16} />
           {temporary

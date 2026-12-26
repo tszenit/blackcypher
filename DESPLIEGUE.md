@@ -53,4 +53,21 @@ docker exec -it blackcypher node server.mjs owner
 - Haz copias cifradas del volumen completo con la aplicación detenida o usa la función de copias consistentes de SQLite. Prueba una restauración antes de actualizar. Conserva el volumen entre versiones y protege las copias y los JSON de autor.
 - Las sesiones duran siete días. El servidor usa scrypt, cookies HttpOnly y Secure en HTTPS, verificación del origen, límites de solicitudes y control de acceso en cada operación administrativa. Limita también el acceso en el proxy. No registres contraseñas ni cookies.
 - Los avisos explícitos de contraseña incorrecta o correo repetido permiten inferir si una dirección está registrada. Antes de una apertura pública revisa ese riesgo, incorpora verificación y recuperación de correo, segundo factor administrativo, privacidad y condiciones de uso, monitorización y pruebas de restauración.
-- La beta distribuye casos gratuitos. Sin cobros, envíos ni publicación en tiendas. Los avances personales se guardan por dispositivo. Las cuentas, las amistades, los casos y la libreta compartida residen en el servidor. Para un catálogo amplio, separa los audios pesados en almacenamiento de medios y pagina el catálogo antes de crecer.
+- Los avances personales se guardan por dispositivo. Las cuentas, las amistades, los casos y la libreta compartida residen en el servidor. Para un catálogo amplio, separa los audios pesados en almacenamiento de medios y pagina el catálogo antes de crecer.
+
+## Pagos, Google y correo
+
+Cada función aparece al definir sus variables en el servidor. No las guardes en el repositorio, en el panel ni en un chat.
+
+| Función | Variables | De dónde salen |
+|---|---|---|
+| Webpay de prueba | WEBPAY_ENV=integration | Nada. Usa las credenciales públicas de Transbank y no cobra. En local viene activo |
+| Webpay real | WEBPAY_ENV=production, WEBPAY_CODE, WEBPAY_KEY | Código de comercio y llave que entrega Transbank tras validar la integración |
+| Google | GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET | Google Cloud, cliente OAuth web con retorno https://TU-DOMINIO/google/retorno |
+| Correo | MAIL_KEY, MAIL_FROM | Resend, con tu dominio verificado. Ejemplo: Black Cypher <casos@blackcypher.cl> |
+
+Con Docker usa `--env-file` y un archivo con permisos restringidos. No uses integration en un servidor abierto al público: cualquiera podría comprar con tarjetas de prueba.
+
+La tienda no vende hasta completar los datos legales en Administración → Ajustes. Las devoluciones se hacen en el portal de Transbank y después se registran en Ventas.
+
+Los términos y la privacidad quedan en /terminos y /privacidad. Las tiendas de aplicaciones piden esas direcciones.

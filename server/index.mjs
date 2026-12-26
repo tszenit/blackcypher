@@ -4,7 +4,19 @@ import { promisify } from "node:util";
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve, extname } from "node:path";
-import { schema, email, password, display, note } from "./schema.mjs";
+import {
+  schema,
+  email,
+  password,
+  display,
+  note,
+  settings,
+  promo,
+  shipping,
+  campaign,
+  amount,
+} from "./schema.mjs";
+import { TERMS, priceOf, webpay, mailer, google, sign } from "./commerce.mjs";
 
 const root = resolve(process.env.DATA_DIR || "private");
 mkdirSync(root, { recursive: true, mode: 0o700 });
@@ -19,7 +31,31 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS links(a TEXT REFERENCES users ON DELETE CASCADE,b TEXT REFERENCES users ON DELETE CASCADE,sender TEXT NOT NULL,accepted INTEGER DEFAULT 0,PRIMARY KEY(a,b));
  CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY,content TEXT NOT NULL,published INTEGER DEFAULT 0,revision INTEGER DEFAULT 1);
  CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,a TEXT,b TEXT,author TEXT,caseid TEXT REFERENCES cases ON DELETE CASCADE,body TEXT,FOREIGN KEY(a,b) REFERENCES links ON DELETE CASCADE);
+ CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS resets(token TEXT PRIMARY KEY,uid TEXT REFERENCES users ON DELETE CASCADE,expires INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,uid TEXT REFERENCES users ON DELETE SET NULL,email TEXT NOT NULL,caseid TEXT NOT NULL,title TEXT NOT NULL,kind TEXT NOT NULL,amount INTEGER NOT NULL,promo TEXT NOT NULL DEFAULT '',method TEXT NOT NULL,status TEXT NOT NULL,token TEXT UNIQUE,auth TEXT,shipping TEXT,delivery TEXT NOT NULL DEFAULT '',tracking TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL,paid INTEGER);
+ CREATE TABLE IF NOT EXISTS access(uid TEXT REFERENCES users ON DELETE CASCADE,caseid TEXT NOT NULL,orderid TEXT,PRIMARY KEY(uid,caseid));
+ CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,caseid TEXT NOT NULL,orderid TEXT,uid TEXT REFERENCES users ON DELETE SET NULL,used INTEGER,created INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS promos(id INTEGER PRIMARY KEY,data TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS mails(id INTEGER PRIMARY KEY,subject TEXT,audience TEXT,sent INTEGER,total INTEGER,created INTEGER);
 `);
+{
+  // Las bases de la versión 1.1 reciben las columnas nuevas sin perder datos.
+  const known = db.prepare("PRAGMA table_info(users)").all();
+  for (const [name, type] of [
+    ["google", "TEXT"],
+    ["verified", "INTEGER NOT NULL DEFAULT 0"],
+    ["marketing", "INTEGER NOT NULL DEFAULT 0"],
+    ["terms", "INTEGER NOT NULL DEFAULT 0"],
+    ["accepted", "INTEGER"],
+    ["created", "INTEGER"],
+  ])
+    if (!known.some((c) => c.name === name))
+      db.exec("ALTER TABLE users ADD COLUMN " + name + " " + type);
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS google_id ON users(google) WHERE google IS NOT NULL",
+  );
+}
 const one = (sql, ...args) => db.prepare(sql).get(...args);
 const all = (sql, ...args) => db.prepare(sql).all(...args);
 const run = (sql, ...args) => db.prepare(sql).run(...args);
@@ -77,6 +113,7 @@ if (
   (!secure && !["localhost", "127.0.0.1", "::1"].includes(host))
 )
   throw Error("Usa APP_ORIGIN con HTTPS y sin ruta para un servidor público.");
+const bank = webpay(!secure);
 const cookie = secure ? "__Host-bc" : "bc_local";
 const encode = (v) => createHash("sha256").update(v).digest("hex");
 const random = (n = 32) => randomBytes(n).toString("hex");
@@ -122,49 +159,483 @@ function limit(key, max, ms = 60000) {
 setInterval(() => {
   for (const [k, v] of limits) if (v.until < Date.now()) limits.delete(k);
   run("DELETE FROM sessions WHERE expires<=?", Date.now());
+  run("DELETE FROM resets WHERE expires<=?", Date.now());
 }, 60000).unref();
 const profile = (u) => ({
   id: u.id,
   name: u.name,
   email: u.email,
   owner: !!u.owner,
+  marketing: !!u.marketing,
+  terms: u.terms === TERMS,
+  password: !!u.hash,
 });
-async function api(action, req, res, b, ip) {
-  const session = encode(
+const readMeta = (key, empty) => {
+  const row = one("SELECT value FROM meta WHERE key=?", key);
+  return row ? JSON.parse(row.value) : empty;
+};
+const writeMeta = (key, value) =>
+  run(
+    "INSERT INTO meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+    key,
+    JSON.stringify(value),
+  );
+if (!readMeta("secret")) writeMeta("secret", random());
+const secret = readMeta("secret");
+const configuration = () => readMeta("settings", settings.parse({}));
+const promos = () =>
+  all("SELECT * FROM promos ORDER BY id DESC").map((p) => ({
+    ...JSON.parse(p.data),
+    id: p.id,
+  }));
+const session = (req) =>
+  encode(
     (req.headers.cookie || "")
       .split(";")
       .map((x) => x.trim())
       .find((x) => x.startsWith(cookie + "="))
       ?.slice(cookie.length + 1) || "",
   );
-  const user = one(
-    "SELECT users.* FROM users JOIN sessions ON users.id=sessions.uid WHERE token=? AND expires>?",
-    session,
+function signIn(u, old, res) {
+  const key = u ? random() : "";
+  run("DELETE FROM sessions WHERE token=?", old);
+  if (u)
+    run(
+      "INSERT INTO sessions VALUES(?,?,?)",
+      encode(key),
+      u.id,
+      Date.now() + 604800000,
+    );
+  res.appendHeader(
+    "Set-Cookie",
+    cookie +
+      "=" +
+      key +
+      "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
+      (u ? 604800 : 0) +
+      (secure ? "; Secure" : ""),
+  );
+  return u ? profile(u) : null;
+}
+function transaction(work) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = work();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+const pesos = (n) => "$" + n.toLocaleString("es-CL");
+// Un fallo del correo no debe deshacer una compra ni bloquear la respuesta.
+function notify(to, subject, text) {
+  if (mailer.ready)
+    mailer
+      .send([{ to, subject, text }])
+      .catch(() => console.error("No se pudo enviar un correo de servicio."));
+}
+// Diez caracteres sin letras confusas: 32^10 combinaciones.
+function newCode(caseid, orderid = null) {
+  const letters = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const raw = Array.from(randomBytes(10), (n) => letters[n % 32]).join("");
+  const code = raw.slice(0, 5) + "-" + raw.slice(5);
+  run(
+    "INSERT INTO codes(code,caseid,orderid,created) VALUES(?,?,?,?)",
+    code,
+    caseid,
+    orderid,
     Date.now(),
   );
-  const issue = (u) => {
-    const key = u ? random() : "";
-    run("DELETE FROM sessions WHERE token=?", session);
-    if (u)
-      run(
-        "INSERT INTO sessions VALUES(?,?,?)",
-        encode(key),
-        u.id,
-        Date.now() + 604800000,
-      );
-    res.setHeader(
-      "Set-Cookie",
-      cookie +
-        "=" +
-        key +
-        "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
-        (u ? 604800 : 0) +
-        (secure ? "; Secure" : ""),
+  return code;
+}
+const grant = (uid, caseid, orderid = null) =>
+  run("INSERT OR IGNORE INTO access VALUES(?,?,?)", uid, caseid, orderid);
+// Entrega una sola vez lo comprado, aunque Webpay o el usuario repitan el retorno.
+function deliver(id, auth = "") {
+  const done = transaction(() => {
+    if (
+      !run(
+        "UPDATE orders SET status='paid',paid=?,auth=? WHERE id=? AND status='pending'",
+        Date.now(),
+        auth,
+        id,
+      ).changes
+    )
+      return false;
+    const o = one("SELECT * FROM orders WHERE id=?", id);
+    if (o.kind === "kit") {
+      newCode(o.caseid, o.id);
+      run("UPDATE orders SET delivery='Por preparar' WHERE id=?", id);
+    } else if (o.uid) grant(o.uid, o.caseid, o.id);
+    return o;
+  });
+  if (done)
+    notify(
+      done.email,
+      "Recibimos tu compra · " + done.title,
+      "Gracias por tu compra.\n\nOrden: " +
+        done.id +
+        "\nProducto: " +
+        done.title +
+        (done.kind === "kit" ? " · Sobre físico" : " · Acceso digital") +
+        "\nTotal: " +
+        pesos(done.amount) +
+        (auth ? "\nAutorización: " + auth : "") +
+        (done.kind === "kit"
+          ? "\n\nTe avisaremos cuando despachemos el sobre. Trae un código para abrir el caso en la app."
+          : "\n\nEl caso ya está en tu cuenta: " + origin),
     );
-    return u ? profile(u) : null;
-  };
+}
+const approved = (o, r) =>
+  r.status === "AUTHORIZED" &&
+  r.response_code === 0 &&
+  r.buy_order === o.id &&
+  r.amount === o.amount;
+async function settle(o) {
+  // Si ya tiene el caso por otra compra, no se confirma y Transbank libera el cobro.
+  if (
+    o.kind === "digital" &&
+    one("SELECT 1 FROM access WHERE uid=? AND caseid=?", o.uid, o.caseid)
+  ) {
+    run(
+      "UPDATE orders SET status='failed' WHERE id=? AND status='pending'",
+      o.id,
+    );
+    return "failed";
+  }
+  let result;
+  try {
+    result = await bank.commit(o.token);
+  } catch {
+    // Pudo confirmarse antes de un corte: se consulta el estado real.
+    result = await bank.status(o.token);
+  }
+  if (approved(o, result)) deliver(o.id, String(result.authorization_code));
+  else if (result.status !== "INITIALIZED")
+    run(
+      "UPDATE orders SET status='failed' WHERE id=? AND status='pending'",
+      o.id,
+    );
+  return one("SELECT status FROM orders WHERE id=?", o.id).status;
+}
+function catalogFor(uid) {
+  const owned = new Set(
+    all("SELECT caseid FROM access WHERE uid=?", uid).map((x) => x.caseid),
+  );
+  const list = promos();
+  return all("SELECT * FROM cases ORDER BY id")
+    .filter((row) => row.published || owned.has(row.id))
+    .map((row) => {
+      const { solution, trap, truth, falseEnding, culprit, ...c } = JSON.parse(
+        row.content,
+      );
+      const offers = {
+        digital: priceOf(c, "digital", list, Date.now()),
+        kit: priceOf(c, "kit", list, Date.now()),
+      };
+      const available = owned.has(row.id) || !c.price;
+      const card = {
+        id: c.id,
+        title: c.title,
+        summary: c.summary,
+        category: c.category,
+        cover: c.cover,
+        price: c.price ?? 0,
+        kitPrice: row.published ? (c.kitPrice ?? 0) : 0,
+        offers,
+      };
+      // Sin acceso solo viaja la ficha. El contenido pagado nunca sale del servidor.
+      return available
+        ? { ...c, ...card, hasCode: !!solution, available }
+        : { ...card, available };
+    });
+}
+function openCase(uid, id) {
+  const row = one("SELECT * FROM cases WHERE id=?", String(id));
+  const c = row && JSON.parse(row.content);
+  const owned = one(
+    "SELECT 1 FROM access WHERE uid=? AND caseid=?",
+    uid,
+    String(id),
+  );
+  requireThat(
+    c && (owned || (row.published && !c.price)),
+    "El caso ya no está disponible.",
+    404,
+  );
+  return c;
+}
+const leaveLink = (uid) =>
+  origin + "/baja?u=" + uid + "&f=" + sign(secret, "baja:" + uid);
+function panel(b) {
+  if (b.op === "settings")
+    writeMeta(
+      "settings",
+      parse(settings, b.data, "Revisa los datos del negocio."),
+    );
+  else if (b.op === "price") {
+    const row = one("SELECT * FROM cases WHERE id=?", String(b.id));
+    requireThat(row, "El caso no existe.", 404);
+    const c = JSON.parse(row.content);
+    const price = parse(amount, b.price, "Revisa el precio digital.");
+    const kitPrice = parse(amount, b.kitPrice, "Revisa el precio del sobre.");
+    requireThat(
+      [price, kitPrice].every((x) => !x || x >= 50),
+      "El mínimo de Webpay es $50. Usa 0 para gratis o sin venta.",
+    );
+    transaction(() => {
+      // Quienes ya tenían un caso gratuito lo conservan al pasar a ser pagado.
+      if (row.published && !c.price && price)
+        run(
+          "INSERT OR IGNORE INTO access(uid,caseid) SELECT id,? FROM users",
+          row.id,
+        );
+      run(
+        "UPDATE cases SET content=?,revision=revision+1 WHERE id=?",
+        JSON.stringify({ ...c, price, kitPrice }),
+        row.id,
+      );
+    });
+  } else if (b.op === "promo") {
+    const p = parse(
+      promo,
+      b.data,
+      "Revisa la promoción: fechas, tipo y valor (hasta 100 si es porcentaje).",
+    );
+    const { id, ...data } = p;
+    if (id)
+      run("UPDATE promos SET data=? WHERE id=?", JSON.stringify(data), id);
+    else run("INSERT INTO promos(data) VALUES(?)", JSON.stringify(data));
+  } else if (b.op === "promo-delete")
+    run("DELETE FROM promos WHERE id=?", Number(b.id));
+  else if (b.op === "codes") {
+    requireThat(
+      one("SELECT 1 FROM cases WHERE id=?", String(b.id)),
+      "El caso no existe.",
+      404,
+    );
+    const count = Number(b.count);
+    requireThat(
+      Number.isInteger(count) && count > 0 && count <= 200,
+      "Crea entre 1 y 200 códigos por vez.",
+    );
+    transaction(() => {
+      for (let i = 0; i < count; i++) newCode(String(b.id));
+    });
+  } else if (b.op === "order") {
+    const u = one(
+      "SELECT * FROM users WHERE email=?",
+      parse(email, b.email, "Revisa el correo."),
+    );
+    requireThat(u, "Esa persona todavía no tiene una cuenta.", 404);
+    const row = one("SELECT * FROM cases WHERE id=?", String(b.id));
+    requireThat(row, "El caso no existe.", 404);
+    requireThat(
+      ["Transferencia", "Efectivo", "Regalo"].includes(b.method) &&
+        ["digital", "kit"].includes(b.kind),
+      "Revisa el medio de pago y el producto.",
+    );
+    const id = "BC" + random(8).toUpperCase();
+    run(
+      "INSERT INTO orders(id,uid,email,caseid,title,kind,amount,method,status,note,created) VALUES(?,?,?,?,?,?,?,?,'pending',?,?)",
+      id,
+      u.id,
+      u.email,
+      row.id,
+      JSON.parse(row.content).title,
+      b.kind,
+      parse(amount, b.amount, "Revisa el monto."),
+      b.method,
+      String(b.note ?? "").slice(0, 300),
+      Date.now(),
+    );
+    deliver(id);
+  } else if (b.op === "ship") {
+    requireThat(
+      ["Por preparar", "Despachado", "Entregado"].includes(b.delivery),
+      "Estado de despacho desconocido.",
+    );
+    const o = one(
+      "SELECT * FROM orders WHERE id=? AND kind='kit' AND status='paid'",
+      String(b.id),
+    );
+    requireThat(o, "El pedido no está disponible.", 404);
+    const tracking = String(b.tracking ?? "")
+      .trim()
+      .slice(0, 80);
+    run(
+      "UPDATE orders SET delivery=?,tracking=? WHERE id=?",
+      b.delivery,
+      tracking,
+      o.id,
+    );
+    if (b.delivery === "Despachado" && o.delivery !== "Despachado")
+      notify(
+        o.email,
+        "Tu sobre va en camino · " + o.title,
+        "Despachamos tu pedido " +
+          o.id +
+          "." +
+          (tracking ? "\nSeguimiento: " + tracking : ""),
+      );
+  } else if (b.op === "refund")
+    // shortcut: solo registra la devolución y quita el acceso; el dinero se devuelve en el portal de Transbank.
+    transaction(() => {
+      requireThat(
+        run(
+          "UPDATE orders SET status='refunded' WHERE id=? AND status='paid'",
+          String(b.id),
+        ).changes,
+        "El pedido no está pagado.",
+      );
+      run("DELETE FROM access WHERE orderid=?", String(b.id));
+      run("DELETE FROM codes WHERE orderid=?", String(b.id));
+    });
+}
+async function panelMail(b) {
+  const m = parse(campaign, b.data, "Escribe el asunto y el mensaje.");
+  const people =
+    b.audience === "marketing"
+      ? all("SELECT id,name,email FROM users WHERE marketing=1")
+      : b.audience === "test"
+        ? all("SELECT id,name,email FROM users WHERE owner=1")
+        : all("SELECT id,name,email FROM users WHERE id=?", String(b.audience));
+  requireThat(people.length, "No hay destinatarios para este envío.");
+  const sent = await mailer.send(
+    people.map((u) => {
+      const leave = b.audience === "marketing" ? leaveLink(u.id) : undefined;
+      return {
+        to: u.email,
+        subject: m.subject,
+        leave,
+        text:
+          m.body.replaceAll("{nombre}", u.name) +
+          (leave
+            ? "\n\n—\nRecibes este correo porque aceptaste novedades de Black Cypher.\nDejar de recibirlas: " +
+              leave
+            : ""),
+      };
+    }),
+  );
+  run(
+    "INSERT INTO mails(subject,audience,sent,total,created) VALUES(?,?,?,?,?)",
+    m.subject,
+    b.audience === "marketing"
+      ? "Novedades"
+      : b.audience === "test"
+        ? "Prueba"
+        : people[0].email,
+    sent,
+    people.length,
+    Date.now(),
+  );
+}
+// shortcut: cada tabla muestra las últimas 500 filas; paginar cuando la tienda crezca.
+const panelData = () => ({
+  settings: configuration(),
+  promos: promos(),
+  orders: all(
+    "SELECT o.*,u.name,(SELECT code FROM codes WHERE orderid=o.id) AS code FROM orders o LEFT JOIN users u ON u.id=o.uid ORDER BY o.created DESC LIMIT 500",
+  ).map(({ token, ...o }) => ({
+    ...o,
+    shipping: o.shipping ? JSON.parse(o.shipping) : null,
+  })),
+  users: all(
+    "SELECT u.id,u.name,u.email,u.owner,u.marketing,u.created,u.google IS NOT NULL AS google,(SELECT COUNT(*) FROM orders WHERE uid=u.id AND status='paid') AS orders,(SELECT COALESCE(SUM(amount),0) FROM orders WHERE uid=u.id AND status='paid') AS spent FROM users u ORDER BY u.created DESC LIMIT 500",
+  ),
+  codes: all(
+    "SELECT c.code,c.caseid,c.used,c.created,u.email FROM codes c LEFT JOIN users u ON u.id=c.uid WHERE c.orderid IS NULL ORDER BY c.created DESC,c.code LIMIT 500",
+  ),
+  mails: all("SELECT * FROM mails ORDER BY id DESC LIMIT 50"),
+  cases: all("SELECT * FROM cases ORDER BY id").map((x) => {
+    const { id, title, price = 0, kitPrice = 0 } = JSON.parse(x.content);
+    return { id, title, price, kitPrice, published: !!x.published };
+  }),
+  totals: {
+    ...one(
+      "SELECT COALESCE(SUM(amount),0) AS sales,COUNT(*) AS orders,COALESCE(SUM(kind='kit' AND delivery='Por preparar'),0) AS pending FROM orders WHERE status='paid'",
+    ),
+    ...one(
+      "SELECT COUNT(*) AS users,COALESCE(SUM(marketing),0) AS readers FROM users",
+    ),
+  },
+  ready: { google: google.ready, mail: mailer.ready, webpay: bank.mode },
+});
+async function api(action, req, res, b, ip) {
+  const old = session(req);
+  const user = one(
+    "SELECT users.* FROM users JOIN sessions ON users.id=sessions.uid WHERE token=? AND expires>?",
+    old,
+    Date.now(),
+  );
+  const issue = (u) => signIn(u, old, res);
   if (action === "session") return user ? profile(user) : null;
   if (action === "logout") return issue(null);
+  if (action === "config") {
+    const now = Date.now(),
+      { business, rut, address, contact, shipping, banner } = configuration();
+    const live = promos().filter(
+      (p) => p.active && p.starts <= now && now < p.ends && !p.coupon,
+    );
+    return {
+      business,
+      rut,
+      address,
+      contact,
+      shipping,
+      theme: live.find((p) => p.theme)?.theme ?? "",
+      banner: live.find((p) => p.banner)?.banner ?? banner,
+      google: google.ready,
+      mail: mailer.ready,
+      webpay: bank.mode,
+    };
+  }
+  if (action === "forgot") {
+    limit("access:" + ip, 40);
+    const addr = parse(email, b.email, "Revisa el formato del correo.");
+    limit("forgot:" + addr, 3, 900000);
+    requireThat(mailer.ready, "La recuperación aún no está disponible.", 503);
+    const u = one("SELECT * FROM users WHERE email=?", addr);
+    if (u) {
+      const key = random();
+      run("DELETE FROM resets WHERE uid=?", u.id);
+      run(
+        "INSERT INTO resets VALUES(?,?,?)",
+        encode(key),
+        u.id,
+        Date.now() + 3600000,
+      );
+      notify(
+        u.email,
+        "Recupera tu cuenta de Black Cypher",
+        "Hola, " +
+          u.name +
+          ".\n\nCrea una contraseña nueva con este enlace. Vence en una hora:\n" +
+          origin +
+          "/#clave=" +
+          key +
+          "\n\nSi no lo pediste, ignora este correo.",
+      );
+    }
+    return true;
+  }
+  if (action === "reset") {
+    limit("access:" + ip, 40);
+    const hashed = await hash(
+      parse(password, b.password, "Usa entre 10 y 128 caracteres."),
+    );
+    const row = one(
+      "DELETE FROM resets WHERE token=? AND expires>? RETURNING uid",
+      encode(String(b.token)),
+      Date.now(),
+    );
+    requireThat(row, "El enlace venció o ya se usó. Pide uno nuevo.");
+    run("UPDATE users SET hash=?,verified=1 WHERE id=?", hashed, row.uid);
+    run("DELETE FROM sessions WHERE uid=?", row.uid);
+    return issue(one("SELECT * FROM users WHERE id=?", row.uid));
+  }
   if (action === "register" || action === "login") {
     limit("access:" + ip, 40);
     const addr = parse(email, b.email, "Revisa el formato del correo.");
@@ -172,6 +643,10 @@ async function api(action, req, res, b, ip) {
     let u = one("SELECT * FROM users WHERE email=?", addr);
     if (action === "register") {
       requireThat(!u, "Este correo ya está registrado. Inicia sesión.", 409);
+      requireThat(
+        b.terms === true,
+        "Debes aceptar los Términos y la Política de privacidad.",
+      );
       const name = parse(display, b.name, "Escribe tu nombre.");
       const secret = await hash(
         parse(password, b.password, "Usa entre 10 y 128 caracteres."),
@@ -179,11 +654,15 @@ async function api(action, req, res, b, ip) {
       const id = "BC-" + random(6).toUpperCase();
       requireThat(
         run(
-          "INSERT INTO users(id,email,name,hash) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",
+          "INSERT INTO users(id,email,name,hash,marketing,terms,accepted,created) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING",
           id,
           addr,
           name,
           secret,
+          Number(b.marketing === true),
+          TERMS,
+          Date.now(),
+          Date.now(),
         ).changes,
         "Este correo ya está registrado. Inicia sesión.",
         409,
@@ -193,6 +672,11 @@ async function api(action, req, res, b, ip) {
       requireThat(
         u,
         "No hay una cuenta con ese correo. Puedes crear una.",
+        401,
+      );
+      requireThat(
+        u.hash,
+        "Esta cuenta usa Google. Entra con Google o crea una contraseña desde «Olvidé mi contraseña».",
         401,
       );
       requireThat(
@@ -212,8 +696,9 @@ async function api(action, req, res, b, ip) {
   const uid = user.id;
   if (action === "password" || action === "delete") {
     limit("change:" + uid, 8);
+    // Las cuentas de Google no tienen contraseña: para borrarlas basta la sesión y la confirmación.
     requireThat(
-      await valid(b.old, user.hash),
+      (action === "delete" && !user.hash) || (await valid(b.old, user.hash)),
       "La contraseña actual es incorrecta.",
     );
     if (action === "delete") {
@@ -283,25 +768,128 @@ async function api(action, req, res, b, ip) {
       uid,
     );
   }
-  if (action === "catalog")
-    return all("SELECT content FROM cases WHERE published=1 ORDER BY id").map(
-      (row) => {
-        const { solution, trap, truth, falseEnding, culprit, ...c } =
-          JSON.parse(row.content);
-        return { ...c, available: true };
-      },
+  if (action === "preferences") {
+    if (b.terms === true)
+      run(
+        "UPDATE users SET terms=?,accepted=? WHERE id=?",
+        TERMS,
+        Date.now(),
+        uid,
+      );
+    if (typeof b.marketing === "boolean")
+      run("UPDATE users SET marketing=? WHERE id=?", Number(b.marketing), uid);
+    return profile(one("SELECT * FROM users WHERE id=?", uid));
+  }
+  if (action === "purchases")
+    return all(
+      "SELECT id,title,kind,amount,status,delivery,tracking,created FROM orders WHERE uid=? AND status IN ('paid','refunded') ORDER BY created DESC",
+      uid,
     );
-  if (action === "verdict" || action === "notes") {
+  if (action === "catalog") return catalogFor(uid);
+  if (action === "redeem") {
+    limit("redeem:" + uid, 8, 300000);
+    const code = String(b.code)
+      .toUpperCase()
+      .replace(/[^0-9A-Z]/g, "")
+      .replace(/^(.{5})/, "$1-");
+    return transaction(() => {
+      const row = one(
+        "UPDATE codes SET uid=?,used=? WHERE code=? AND used IS NULL RETURNING *",
+        uid,
+        Date.now(),
+        code,
+      );
+      requireThat(row, "El código no existe o ya se usó.");
+      requireThat(
+        !one("SELECT 1 FROM access WHERE uid=? AND caseid=?", uid, row.caseid),
+        "Ya tienes este caso. Puedes regalar el código.",
+      );
+      grant(uid, row.caseid, row.orderid);
+      return true;
+    });
+  }
+  if (action === "quote" || action === "buy") {
+    limit("buy:" + uid, 40);
     const row = one(
-      "SELECT content FROM cases WHERE published=1 AND id=?",
+      "SELECT content FROM cases WHERE id=? AND published=1",
       String(b.id),
     );
     requireThat(row, "El caso ya no está disponible.", 404);
-    const c = JSON.parse(row.content);
+    const c = JSON.parse(row.content),
+      kit = b.kind === "kit",
+      set = configuration();
+    requireThat(
+      kit ? c.kitPrice : c.price,
+      "Este producto no está a la venta.",
+    );
+    requireThat(
+      kit || !one("SELECT 1 FROM access WHERE uid=? AND caseid=?", uid, c.id),
+      "Ya tienes este caso.",
+      409,
+    );
+    const quote = priceOf(
+      c,
+      kit ? "kit" : "digital",
+      promos(),
+      Date.now(),
+      String(b.coupon ?? ""),
+    );
+    const delivery = kit ? set.shipping : 0,
+      total = quote.total + delivery;
+    if (action === "quote") return { ...quote, delivery, total };
+    requireThat(
+      user.terms === TERMS,
+      "Acepta los Términos y la Política de privacidad en Mi Cuenta.",
+      403,
+    );
+    requireThat(
+      set.business && set.rut && set.address && set.contact,
+      "La tienda abrirá pronto. Faltan los datos del vendedor.",
+      503,
+    );
+    requireThat(
+      b.total === total,
+      "El precio cambió. Revisa el total antes de pagar.",
+      409,
+    );
+    const address = kit
+      ? parse(shipping, b.shipping, "Completa todos los datos de despacho.")
+      : null;
+    requireThat(
+      !total || bank.mode,
+      "Los pagos aún no están habilitados.",
+      503,
+    );
+    const id = "BC" + random(8).toUpperCase();
+    run(
+      "INSERT INTO orders(id,uid,email,caseid,title,kind,amount,promo,method,status,shipping,created) VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?)",
+      id,
+      uid,
+      user.email,
+      c.id,
+      c.title,
+      kit ? "kit" : "digital",
+      total,
+      quote.promo,
+      total ? "Webpay" : "Promoción",
+      address && JSON.stringify(address),
+      Date.now(),
+    );
+    if (!total) {
+      deliver(id);
+      return { done: true };
+    }
+    const t = await bank.create(id, total, origin + "/webpay/retorno");
+    run("UPDATE orders SET token=? WHERE id=?", t.token, id);
+    return { url: t.url, token: t.token };
+  }
+  if (action === "verdict" || action === "notes") {
+    const c = openCase(uid, b.id);
     if (action === "verdict") {
       limit("verdict:" + uid, 10);
-      if (b.code === c.trap) return { outcome: "trap", text: c.falseEnding };
-      if (b.code === c.solution && b.person === c.culprit)
+      if (c.trap && b.code === c.trap)
+        return { outcome: "trap", text: c.falseEnding };
+      if ((!c.solution || b.code === c.solution) && b.person === c.culprit)
         return { outcome: "won", text: c.truth };
       return {
         outcome: "retry",
@@ -333,12 +921,31 @@ async function api(action, req, res, b, ip) {
       c.id,
     ).reverse();
   }
-  if (action === "admin") {
+  if (action === "admin" || action === "panel") {
     requireThat(
       user.owner === 1,
       "Solo el propietario puede gestionar los casos.",
       403,
     );
+    if (action === "panel") {
+      if (b.op === "mail") await panelMail(b);
+      else if (b.op === "check") {
+        const o = one(
+          "SELECT * FROM orders WHERE id=? AND status='pending' AND token IS NOT NULL",
+          String(b.id),
+        );
+        requireThat(o, "El pago ya no está pendiente.");
+        const result = await bank.status(o.token);
+        if (approved(o, result))
+          deliver(o.id, String(result.authorization_code));
+        else
+          requireThat(
+            false,
+            "Webpay no registra un pago aprobado para esta orden.",
+          );
+      } else panel(b);
+      return panelData();
+    }
     if (b.op === "save") {
       const parsed = schema.safeParse(b.data);
       if (!parsed.success) {
@@ -403,9 +1010,130 @@ const types = {
   ".css": "text/css",
   ".woff2": "font/woff2",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".webmanifest": "application/manifest+json",
   ".svg": "image/svg+xml",
 };
+async function body(req, max) {
+  let size = 0;
+  const parts = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    requireThat(size <= max, "Solicitud demasiado grande.", 413);
+    parts.push(chunk);
+  }
+  return Buffer.concat(parts).toString();
+}
+function redirect(res, to) {
+  res.writeHead(303, { Location: to });
+  res.end();
+}
+// Rutas que abre el navegador al volver de Webpay, de Google o desde un correo.
+async function visit(req, res, url, ip) {
+  if (url.pathname === "/webpay/retorno") {
+    limit("return:" + ip, 60);
+    const data =
+      req.method === "POST"
+        ? new URLSearchParams(await body(req, 8192))
+        : url.searchParams;
+    const cancelled = data.get("TBK_TOKEN");
+    const o = one(
+      "SELECT * FROM orders WHERE token=?",
+      cancelled || data.get("token_ws") || "",
+    );
+    let result = "anulado";
+    if (o && cancelled)
+      run(
+        "UPDATE orders SET status='failed' WHERE id=? AND status='pending'",
+        o.id,
+      );
+    else if (o) {
+      const status =
+        o.status === "pending"
+          ? await settle(o).catch(() => "pending")
+          : o.status;
+      result =
+        { paid: "aprobado", pending: "pendiente" }[status] ?? "rechazado";
+      if (status === "paid" && o.kind === "kit") result = "sobre";
+    }
+    redirect(res, "/?pago=" + result);
+    return true;
+  }
+  if (req.method !== "GET") return false;
+  if (url.pathname.startsWith("/google")) {
+    const back = origin + "/google/retorno",
+      jar = secure ? "__Host-bc-google" : "bc_google",
+      attributes =
+        "; Path=/; HttpOnly; SameSite=Lax" + (secure ? "; Secure" : "");
+    limit("access:" + ip, 40);
+    if (url.pathname === "/google") {
+      requireThat(google.ready, "Google aún no está configurado.", 503);
+      const { secret, url: to } = google.start(back);
+      res.setHeader(
+        "Set-Cookie",
+        jar + "=" + secret + attributes + "; Max-Age=600",
+      );
+      redirect(res, to);
+      return true;
+    }
+    if (url.pathname !== "/google/retorno") return false;
+    const key = (req.headers.cookie || "")
+      .split(";")
+      .map((x) => x.trim())
+      .find((x) => x.startsWith(jar + "="))
+      ?.slice(jar.length + 1);
+    res.setHeader("Set-Cookie", jar + "=" + attributes + "; Max-Age=0");
+    try {
+      const g = await google.finish(
+        back,
+        key || "",
+        url.searchParams.get("code"),
+        url.searchParams.get("state"),
+      );
+      signIn(googleUser(g), session(req), res);
+      redirect(res, "/");
+    } catch {
+      redirect(res, "/?google=error");
+    }
+    return true;
+  }
+  if (url.pathname === "/baja") {
+    const uid = url.searchParams.get("u") ?? "";
+    const ok = url.searchParams.get("f") === sign(secret, "baja:" + uid);
+    if (ok) run("UPDATE users SET marketing=0 WHERE id=?", uid);
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.end(
+      ok
+        ? "Listo. No recibirás más novedades de Black Cypher."
+        : "El enlace no es válido.",
+    );
+    return true;
+  }
+  return false;
+}
+function googleUser(g) {
+  let u = one("SELECT * FROM users WHERE google=?", g.id);
+  if (u) return u;
+  u = one("SELECT * FROM users WHERE email=?", g.email);
+  if (u) {
+    // Alguien pudo registrar este correo sin ser su dueño: Google demuestra quién lo es,
+    // así que una contraseña sin verificar y sus sesiones dejan de servir.
+    if (!u.verified) {
+      run("UPDATE users SET hash='' WHERE id=?", u.id);
+      run("DELETE FROM sessions WHERE uid=?", u.id);
+    }
+    run("UPDATE users SET google=?,verified=1 WHERE id=?", g.id, u.id);
+  } else
+    run(
+      "INSERT INTO users(id,email,name,hash,google,verified,created) VALUES(?,?,?,'',?,1,?)",
+      "BC-" + random(6).toUpperCase(),
+      g.email,
+      g.name.trim().slice(0, 60) || "Investigador",
+      g.id,
+      Date.now(),
+    );
+  return one("SELECT * FROM users WHERE google=?", g.id);
+}
 createServer(async (req, res) => {
   if (secure) res.setHeader("Strict-Transport-Security", "max-age=31536000");
   res.setHeader("Cache-Control", "no-store");
@@ -413,15 +1141,22 @@ createServer(async (req, res) => {
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' " +
+      (process.env.WEBPAY_URL ||
+        "https://webpay3g.transbank.cl https://webpay3gint.transbank.cl"),
   );
   try {
-    const path = req.url;
+    const url = new URL(req.url, origin),
+      path = url.pathname;
     requireThat(
       req.headers.host === new URL(origin).host,
       "Dominio no autorizado.",
       403,
     );
+    const ip =
+      secure && process.env.TRUST_PROXY === "1" && req.headers["x-real-ip"]
+        ? req.headers["x-real-ip"]
+        : req.socket.remoteAddress;
     if (path.startsWith("/api/")) {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       requireThat(
@@ -431,26 +1166,15 @@ createServer(async (req, res) => {
         "Se requiere el origen autorizado.",
         403,
       );
-      const ip =
-        secure && process.env.TRUST_PROXY === "1" && req.headers["x-real-ip"]
-          ? req.headers["x-real-ip"]
-          : req.socket.remoteAddress;
       limit("global:" + ip, 1200);
       const action = path.slice(5);
-      let size = 0,
-        parts = [];
-      for await (const chunk of req) {
-        size += chunk.length;
-        requireThat(
-          size <= (action === "admin" ? 4000000 : 8192),
-          "Solicitud demasiado grande.",
-          413,
-        );
-        parts.push(chunk);
-      }
+      const raw = await body(
+        req,
+        action === "admin" ? 4000000 : action === "panel" ? 65536 : 8192,
+      );
       let data;
       try {
-        data = JSON.parse(Buffer.concat(parts).toString());
+        data = JSON.parse(raw);
       } catch {
         requireThat(false, "Formato JSON inválido.");
       }
@@ -459,12 +1183,13 @@ createServer(async (req, res) => {
       res.end(JSON.stringify(result));
       return;
     }
+    if (await visit(req, res, url, ip)) return;
     requireThat(
       req.method === "GET" || req.method === "HEAD",
       "Método incorrecto.",
       405,
     );
-    if (path === "/" || path === "/index.html") {
+    if (["/", "/index.html", "/terminos", "/privacidad"].includes(path)) {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.end(index);
       return;

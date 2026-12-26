@@ -6,16 +6,64 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles/theme.css";
 import "./styles/studio.css";
-import { restore, useStore } from "./store";
-import { online, message } from "./service";
+import { restore, useAccount, useStore } from "./store";
+import { online, message, request, type Profile } from "./service";
+import { Legal, LegalLinks, legalTitles, type LegalPage } from "./Legal";
 import { useNav } from "./nav";
 import { AuthScreen } from "./Auth";
 import { Change, AppSplashScreen, Button } from "./ui/base";
+const legal = online && (location.pathname.slice(1) as LegalPage);
+// Quien entra con Google o tenía cuenta antes acepta aquí la versión vigente.
+function Consent() {
+  const { user, update, logout } = useAccount();
+  const [error, set] = useState("");
+  return (
+    <main className="narrow stack p-8">
+      <h1>Antes de entrar</h1>
+      <p>
+        Revisa y acepta los Términos y la Política de privacidad de Black
+        Cypher.
+      </p>
+      <div className="flex">
+        <LegalLinks />
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <Button
+        className="primary"
+        onClick={async () => {
+          try {
+            update(await request<Profile>("preferences", { terms: true }));
+          } catch (e) {
+            set(message(e));
+          }
+        }}
+      >
+        Tengo 14 años o más y acepto
+      </Button>
+      <Button
+        onClick={async () => {
+          await request("logout").catch(() => {});
+          logout();
+        }}
+      >
+        Salir de {user.email}
+      </Button>
+    </main>
+  );
+}
+function Home() {
+  const { user } = useAccount();
+  return online && !user.terms ? <Consent /> : <Shell />;
+}
 function App() {
   const reduce = useReducedMotion();
   const [intro, set] = useState(!reduce),
     [ready, loaded] = useState(!online),
-    [error, warn] = useState("");
+    [error, warn] = useState(
+      online && location.search === "?google=error"
+        ? "No pudimos entrar con Google. Inténtalo de nuevo."
+        : "",
+    );
   const done = useCallback(() => set(false), []);
   const current = useStore((s) => s.current);
   useEffect(() => {
@@ -40,7 +88,7 @@ function App() {
         (ready ? (
           <Change key={current} id={current}>
             {current ? (
-              <Shell />
+              <Home />
             ) : (
               <>
                 {error && (
@@ -58,4 +106,16 @@ function App() {
     </MotionConfig>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  legal && legal in legalTitles ? (
+    <main className="narrow stack p-8">
+      <h1>{legalTitles[legal]}</h1>
+      <Legal page={legal} />
+      <a className="accent" href="/">
+        Volver a Black Cypher
+      </a>
+    </main>
+  ) : (
+    <App />
+  ),
+);

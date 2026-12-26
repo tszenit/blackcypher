@@ -22,3 +22,14 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - [x] 13. Reconstrucción y aplicaciones nativas (25 de diciembre de 2026). Las fuentes llegaron incompletas. Se recuperaron del HTML 1.1 compilado src/ui, src/data/caseSchema.ts, los estilos y la imagen, y se reescribieron scripts/portable.mjs, los íconos, el manifiesto y las tres suites. Pasaron TypeScript, la compilación y las tres suites con Node 24 en 390×844 y 1440×900. native/ se rehízo con Electron para Windows y Capacitor para Android e iOS, y el encabezado respeta el notch. Se compilaron el ejecutable portátil de Windows sin firma y un APK con firma de depuración. La ventana de escritorio se probó con Electron en Linux, con registro y persistencia. Sin verificar en Windows real, en un teléfono Android ni en iOS, que requiere un Mac. No se recuperaron scripts/studio.sh ni la receta /verificar-black-cypher. No se subió nada a GitHub.
 
 - [x] 14. Tablets y recorrido. Diseño propio entre 700 y 1023 px y ajustes entre 1024 y 1240 px, iPad Pro vertical, zonas seguras laterales e inferior, objetivos táctiles de 44 px y campos de 16 px para evitar el zoom de iPadOS. En pantallas táctiles se ocultan los controles de ventana. Las suites suman 820×1180. Se revisaron además 600×960, 744×1133, 768×1024, 1024×768, 1180×820, 1280×800, 1024×1366 y 844×390 en Chromium, sin equipos físicos. `node tests/recorrido.mjs` genera un HTML de revisión con un expediente efímero y respuestas simuladas, fuera de la aplicación.
+
+## Hito 15 · Tienda, legales y panel (26-12-2026)
+
+- Registro con aceptación de Términos y Privacidad, novedades opcionales, ingreso con Google y recuperación de contraseña por correo.
+- Cada caso define sus secciones, sus nombres y documentos propios. Terminal, audios, plano, PIN y código pasan a ser opcionales.
+- Venta digital y de sobres físicos con Webpay Plus. Cada sobre recibe un código único de diez caracteres que abre el caso una vez.
+- Panel con resumen, casos, precios, promociones con temporada y cupón, ventas y despachos, códigos, personas, correos y ajustes.
+- Un caso gratuito publicado que pasa a pagado desde Precios sigue abierto para las cuentas existentes.
+- Verificado con proveedores falsos locales: pagos aprobados, rechazados, anulados, alterados, repetidos y con corte; Google; correo; permisos; tres tamaños.
+- Sin verificar: Google y Resend reales, un cobro real y los textos legales, que necesitan revisión de un abogado.
+- Pendiente para tiendas de aplicaciones: servidor público, compras integradas de Apple para contenido digital, versión conectada de iOS y Android, y compilación en Mac.

@@ -1,9 +1,9 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
-import { FileUp, Plus, Download, ShieldCheck } from "lucide-react";
+import { FileUp, Plus, Download } from "lucide-react";
 import { request, message } from "./service";
 import { loadCatalog } from "./store";
 import { Button, Modal } from "./ui/base";
-import type { CaseSchema } from "./data/caseSchema";
+import { kinds, type CaseSchema, type Section } from "./data/caseSchema";
 
 type Row = { data: CaseSchema; published: boolean; revision: number };
 function exportFile(c: CaseSchema) {
@@ -36,21 +36,56 @@ function create(e: FormEvent<HTMLFormElement>): CaseSchema {
     solution = get("solution"),
     trap = get("trap"),
     keyword = get("keyword").toUpperCase();
+  const extra = get("extra")
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => {
+      const [section, name, text] = line.split("|").map((s) => s.trim());
+      if (!section || !name || !text)
+        throw Error(
+          "Cada documento propio necesita sección, título y texto separados por |.",
+        );
+      return { section, title: name, text };
+    });
+  const sections: Section[] = kinds
+    .slice(0, 5)
+    .filter((kind) => d.has("use:" + kind))
+    .map((kind) => ({ kind, title: get("title:" + kind) || kind }));
+  for (const name of new Set(extra.map((x) => x.section)))
+    sections.push({
+      kind: "Documentos",
+      title: name,
+      docs: extra
+        .filter((x) => x.section === name)
+        .map(({ title, text }) => ({ title, text })),
+    });
+  if (!sections.length) throw Error("Elige al menos una sección.");
+  const has = (kind: string) => sections.some((x) => x.kind === kind);
+  if (has("Terminal") && !(keyword && pin && solution))
+    throw Error("La Terminal necesita palabra de acceso, PIN y código.");
+  if (has("Audios") && !pin)
+    throw Error("Los audios revelan el PIN: escríbelo.");
+  if (keyword && !has("Tablero") && !has("Terminal"))
+    throw Error("La palabra de acceso se descubre en el Tablero: actívalo.");
+  if (solution && !has("Terminal"))
+    throw Error("El código verdadero se descubre en la Terminal: actívala.");
   return {
+    sections,
     id: get("id"),
     title,
     category: get("category"),
     cover: get("cover"),
-    price: 0,
+    price: Number(get("price")),
+    kitPrice: Number(get("kitPrice")),
     available: true,
     summary,
-    keyword,
-    pin,
+    keyword: keyword || undefined,
+    pin: pin || undefined,
     culprit: get("culprit"),
-    solution,
-    trap,
+    solution: solution || undefined,
+    trap: trap || undefined,
     truth: get("truth"),
-    falseEnding: get("falseEnding"),
+    falseEnding: get("falseEnding") || undefined,
     plan: "M4 4H616V404H4ZM4 202H120M160 202H460M500 202H616M300 4V202M300 260V404M190 202V330H240M365 202V330H470V202",
     rooms: [
       { name: "Archivo", x: 23, y: 24, text: get("evidence") },
@@ -58,16 +93,19 @@ function create(e: FormEvent<HTMLFormElement>): CaseSchema {
         name: "Oficina",
         x: 74,
         y: 24,
-        text: "En la mesa hay una nota. «Acceso remoto · " + keyword + "».",
+        text: keyword
+          ? "En la mesa hay una nota. «Acceso remoto · " + keyword + "»."
+          : "El escritorio está ordenado. No hay nada fuera de lugar.",
       },
       {
         name: "Recepción",
         x: 16,
         y: 74,
-        text:
-          "El número " +
-          trap +
-          " aparece en una copia sin firma. Verifica el original.",
+        text: trap
+          ? "El número " +
+            trap +
+            " aparece en una copia sin firma. Verifica el original."
+          : "El libro de visitas está completo.",
       },
     ],
     base: [
@@ -75,32 +113,46 @@ function create(e: FormEvent<HTMLFormElement>): CaseSchema {
         title: "Informe inicial",
         text:
           summary +
-          "\n\nIdentifica al responsable y recupera el código original de cuatro cifras. Investiga el plano y contrasta las declaraciones.",
-        plan: true,
+          (solution
+            ? "\n\nIdentifica al responsable y recupera el código original de cuatro cifras."
+            : "\n\nIdentifica al responsable.") +
+          " Revisa las pruebas y contrasta las declaraciones.",
+        plan: has("Tablero"),
       },
     ],
     docs: [
       { title: "Acta de inspección", text: get("evidence") },
-      {
-        title: "Grabación recuperada",
-        secret: true,
-        text: "La grabación está invertida. Reprodúcela en reversa para obtener el PIN del escritorio.",
-      },
+      ...(keyword && has("Audios")
+        ? [
+            {
+              title: "Grabación recuperada",
+              secret: true,
+              text: "La grabación está invertida. Reprodúcela en reversa para obtener el PIN del escritorio.",
+            },
+          ]
+        : []),
     ],
     suspects,
-    tracks: [
-      { name: "Registro dañado.wav", reverse: "Clave de escritorio · " + pin },
-    ],
-    cameras: [
-      { name: "CAM-01 · Oficina", photo: "office" },
-      { name: "CAM-02 · Archivo", photo: "room" },
-    ],
-    desktop: {
-      Correo: "Comprueba el acta de inspección antes de emitir el veredicto.",
-      Papelera: "Copia sin validar · " + trap,
-      Documentos: get("evidence"),
-      "Informe original": "Folio validado · " + solution,
-    },
+    tracks: has("Audios")
+      ? [
+          {
+            name: "Registro dañado.wav",
+            reverse: "Clave de escritorio · " + pin,
+          },
+        ]
+      : undefined,
+    ...(has("Terminal") && {
+      cameras: [
+        { name: "CAM-01 · Oficina", photo: "office" },
+        { name: "CAM-02 · Archivo", photo: "room" },
+      ],
+      desktop: {
+        Correo: "Comprueba el acta de inspección antes de emitir el veredicto.",
+        ...(trap && { Papelera: "Copia sin validar · " + trap }),
+        Documentos: get("evidence"),
+        "Informe original": "Folio validado · " + solution,
+      },
+    }),
   };
 }
 export function Admin() {
@@ -162,14 +214,7 @@ export function Admin() {
     }
   }
   return (
-    <div className="stack studio">
-      <div className="row flex-wrap">
-        <div>
-          <div className="kicker">Acceso exclusivo</div>
-          <h1>Administración de casos</h1>
-        </div>
-        <ShieldCheck className="accent" size={32} />
-      </div>
+    <div className="stack">
       {!editor && (
         <>
           <div className="flex gap-3 flex-wrap">
@@ -213,8 +258,8 @@ export function Admin() {
           </div>
           <p>
             Guarda un borrador, revísalo y publica cuando esté listo. Los
-            jugadores verán el caso al actualizar el catálogo. Los casos
-            publicados son gratuitos.
+            jugadores verán el caso al actualizar el catálogo. Los precios se
+            cambian en la pestaña Precios.
           </p>
         </>
       )}
@@ -259,7 +304,52 @@ export function Admin() {
                     <option value="tower">Torre nocturna</option>
                   </select>
                 </label>
+                <label>
+                  Precio digital (CLP) · 0 es gratis
+                  <input name="price" type="number" min={0} defaultValue={0} />
+                </label>
+                <label>
+                  Precio del sobre (CLP) · 0 no se vende
+                  <input
+                    name="kitPrice"
+                    type="number"
+                    min={0}
+                    defaultValue={0}
+                  />
+                </label>
               </div>
+              <fieldset className="stack gap-3">
+                <legend>Secciones de este caso</legend>
+                <small>
+                  Marca las que tendrá y cámbiales el nombre si quieres.
+                </small>
+                {kinds.slice(0, 5).map((kind) => (
+                  <div className="row" key={kind}>
+                    <label className="check flex-1">
+                      <input
+                        type="checkbox"
+                        name={"use:" + kind}
+                        defaultChecked
+                      />
+                      {kind}
+                    </label>
+                    <input
+                      className="flex-1"
+                      name={"title:" + kind}
+                      aria-label={"Nombre de " + kind}
+                      defaultValue={kind}
+                      maxLength={40}
+                    />
+                  </div>
+                ))}
+                <label>
+                  Secciones propias · un documento por línea
+                  <textarea
+                    name="extra"
+                    placeholder="Cartas | Carta sin firma | Texto de la carta"
+                  />
+                </label>
+              </fieldset>
               <label>
                 Sinopsis e informe inicial
                 <textarea name="summary" maxLength={1500} required />
@@ -287,7 +377,7 @@ export function Admin() {
                 </label>
                 <label>
                   Palabra de acceso
-                  <input name="keyword" maxLength={48} required />
+                  <input name="keyword" maxLength={48} />
                 </label>
                 {[
                   "PIN del escritorio",
@@ -301,7 +391,6 @@ export function Admin() {
                       placeholder={i ? "4 cifras" : "3 cifras"}
                       inputMode="numeric"
                       pattern={i ? "[0-9]{4}" : "[0-9]{3}"}
-                      required
                     />
                   </label>
                 ))}
@@ -312,12 +401,12 @@ export function Admin() {
               </label>
               <label>
                 Final trampa
-                <textarea name="falseEnding" required />
+                <textarea name="falseEnding" />
               </label>
               <small>
-                El editor prepara un plano base, documentos, una señal sintética
-                con transcripción, cámaras simuladas y un escritorio. Puedes
-                personalizarlos en el JSON del borrador.
+                Palabra, PIN, códigos y final trampa son opcionales según las
+                secciones. El editor prepara una base para cada una y puedes
+                personalizarla en el JSON del borrador.
               </small>
             </>
           ) : (

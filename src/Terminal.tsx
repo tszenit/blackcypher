@@ -32,7 +32,7 @@ function Desktop({ back }: { back: () => void }) {
         <BlackCypherLogo size={220} />
       </div>
       <div className="flex flex-wrap gap-3 relative">
-        {Object.keys(c.desktop).map((name, i) => {
+        {Object.keys(c.desktop!).map((name, i) => {
           const Icon = [Mail, Trash2, Folder, FileText][i] ?? FileText;
           return (
             <Button
@@ -56,12 +56,12 @@ function Desktop({ back }: { back: () => void }) {
       {file && (
         <Modal title={file} close={() => set("")}>
           <div className="stack">
-            <p className="font-mono">{c.desktop[file]}</p>
+            <p className="font-mono">{c.desktop![file]}</p>
             <Button
               className="gold"
               onClick={() => {
                 patch({
-                  notes: [r.notes, file + " · " + c.desktop[file]]
+                  notes: [r.notes, file + " · " + c.desktop![file]]
                     .filter(Boolean)
                     .join("\n"),
                 });
@@ -84,7 +84,7 @@ export function Terminal() {
     [time, tick] = useState(Date.now),
     [error, set] = useState(false),
     [desktop, open] = useState(r.found.includes("desktop"));
-  const connected = r.found.includes("keyword");
+  const connected = !c.keyword || r.found.includes("keyword");
   useEffect(() => {
     if (paused || !connected || desktop) return;
     const timer = setInterval(() => tick(Date.now()), 1000);
@@ -125,7 +125,7 @@ export function Terminal() {
           <span className="badge gold">CONECTADO</span>
         </div>
         <div className="feeds grow">
-          {c.cameras.map((cam) => (
+          {c.cameras!.map((cam) => (
             <div
               key={cam.name}
               className={"feed scan " + (paused ? "paused" : "")}
@@ -161,8 +161,14 @@ export function Terminal() {
       <section className="card stack danger justify-center text-center">
         <LockKeyhole className="accent mx-auto" size={46} />
         <h2>Acceso al Escritorio</h2>
-        {r.found.includes("desktop") ? (
-          <Button className="primary" onClick={() => open(true)}>
+        {!c.pin || r.found.includes("desktop") ? (
+          <Button
+            className="primary"
+            onClick={() => {
+              find("desktop");
+              open(true);
+            }}
+          >
             Abrir Escritorio
           </Button>
         ) : (
@@ -252,17 +258,19 @@ export function Verdict({ close }: { close: () => void }) {
               ))}
             </select>
           </label>
-          <label>
-            Código final
-            <input
-              className="font-mono"
-              inputMode="numeric"
-              required
-              pattern={"[0-9]{" + 4 + "}"}
-              maxLength={4}
-              name="code"
-            />
-          </label>
+          {c.hasCode && (
+            <label>
+              Código final
+              <input
+                className="font-mono"
+                inputMode="numeric"
+                required
+                pattern={"[0-9]{" + 4 + "}"}
+                maxLength={4}
+                name="code"
+              />
+            </label>
+          )}
           {result && <p role="alert">{result}</p>}
           <Button type="submit" className="primary" disabled={checking}>
             {r.solved ? "Revisar veredicto" : "Confirmar veredicto"}

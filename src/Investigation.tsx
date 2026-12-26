@@ -17,9 +17,10 @@ import {
 } from "lucide-react";
 import { Button, Modal, spring, Change } from "./ui/base";
 import { GlitchOverlay } from "./Launch";
-import { useCase, type Page, percent, tabs } from "./nav";
+import { useCase, type Page, percent, pageOf } from "./nav";
+import { sectionsOf } from "./data/caseSchema";
 import "./styles/case.css";
-import type { CaseSchema } from "./data/caseSchema";
+import type { CaseSchema, Doc } from "./data/caseSchema";
 
 function Panel({
   children,
@@ -48,12 +49,13 @@ function Board({
   onVerdict: () => void;
 }) {
   const { c, go, r, patch, find } = useCase();
-  const [room, pick] = useState<CaseSchema["rooms"][number]>();
+  const [room, pick] = useState<NonNullable<CaseSchema["rooms"]>[number]>();
   const links = [
     { icon: AudioLines, t: "Audios del Caso", page: "Audios" },
     { icon: FolderClosed, t: "Archivos Desbloqueados", page: "Evidencias" },
     { icon: MonitorSmartphone, t: "Conexión Remota", page: "Terminal" },
   ] as const;
+  const available = sectionsOf(c).map(pageOf);
   return (
     <div className="board">
       <div className="stack">
@@ -69,7 +71,7 @@ function Board({
             >
               <path d={c.plan} strokeWidth="4" />
               <path d={c.details} strokeWidth="1" />
-              {c.rooms.map((a) => (
+              {c.rooms!.map((a) => (
                 <circle
                   key={a.name}
                   cx={a.x + "%"}
@@ -86,7 +88,7 @@ function Board({
                 </radialGradient>
               </defs>
             </svg>
-            {c.rooms.map((a) => (
+            {c.rooms!.map((a) => (
               <span
                 key={a.name}
                 style={{ left: a.x + "%", top: a.y + "%" }}
@@ -110,12 +112,14 @@ function Board({
           </div>
         </Panel>
         <div className="shortcuts">
-          {links.map(({ icon: Icon, t, page }) => (
-            <Button className="card" key={t} onClick={() => go(page)}>
-              <Icon size={27} />
-              {t}
-            </Button>
-          ))}
+          {links
+            .filter((x) => available.includes(x.page))
+            .map(({ icon: Icon, t, page }) => (
+              <Button className="card" key={t} onClick={() => go(page)}>
+                <Icon size={27} />
+                {t}
+              </Button>
+            ))}
         </div>
       </div>
       <div className="stack">
@@ -213,8 +217,8 @@ function Suspects({ compact = false }) {
     </Panel>
   );
 }
-function Evidence({ docs }: { docs: CaseSchema["docs"] }) {
-  const { r, patch, find } = useCase();
+function Evidence({ docs }: { docs: Doc[] }) {
+  const { c, r, patch, find } = useCase();
   const [title, select] = useState(""),
     [zoom, scale] = useState(1);
   const doc = docs.find((d) => d.title === title) ?? docs[0];
@@ -293,7 +297,9 @@ function Evidence({ docs }: { docs: CaseSchema["docs"] }) {
           <p>Prueba con otra palabra.</p>
         )}
       </Panel>
-      <Suspects compact />
+      {sectionsOf(c).some((s) => s.kind === "Sospechosos") && (
+        <Suspects compact />
+      )}
     </div>
   );
 }
@@ -323,13 +329,15 @@ export function Investigation({ page }: { page: Page }) {
       return () => clearTimeout(id);
     }
   }, [flash]);
-  const docs = c.docs.filter(
+  const sections = sectionsOf(c);
+  const own = sections.find((s) => pageOf(s) === page)?.docs;
+  const docs = (own ?? c.docs ?? []).filter(
     (d) =>
-      (!d.secret || r.found.includes("keyword")) &&
+      (!("secret" in d && d.secret) || r.found.includes("keyword")) &&
       normalize(d.title + " " + d.text).includes(normalize(query)),
   );
   function search(s: string) {
-    if (normalize(s) === normalize(c.keyword)) {
+    if (c.keyword && normalize(s) === normalize(c.keyword)) {
       find("keyword");
       show(true);
       set("");
@@ -361,16 +369,19 @@ export function Investigation({ page }: { page: Page }) {
           <span className="badge gold">{percent(r)}%</span>
         </div>
         <div className="tabs">
-          {tabs.map((t) => (
-            <Button
-              key={t}
-              aria-current={t === page ? "page" : undefined}
-              className={t === page ? "gold" : ""}
-              onClick={() => go(t)}
-            >
-              {t}
-            </Button>
-          ))}
+          {sections.map((s) => {
+            const t = pageOf(s);
+            return (
+              <Button
+                key={t}
+                aria-current={t === page ? "page" : undefined}
+                className={t === page ? "gold" : ""}
+                onClick={() => go(t)}
+              >
+                {s.title}
+              </Button>
+            );
+          })}
           <Button onClick={() => go("Respaldo PDF")}>
             <Printer size={16} />
             Respaldo PDF
@@ -379,10 +390,10 @@ export function Investigation({ page }: { page: Page }) {
       </div>
       {page === "Tablero" && !query ? (
         <Board search={bar} onVerdict={() => send(true)} />
-      ) : page === "Evidencias" || page === "Tablero" ? (
+      ) : own || page === "Evidencias" || page === "Tablero" ? (
         <>
           {bar}
-          <Evidence docs={docs} />
+          <Evidence key={page} docs={docs} />
         </>
       ) : page === "Audios" ? (
         <AudioLab />
@@ -390,6 +401,11 @@ export function Investigation({ page }: { page: Page }) {
         <Suspects />
       ) : (
         <Terminal />
+      )}
+      {!sections.some((s) => s.kind === "Tablero") && (
+        <Button className="primary" onClick={() => send(true)}>
+          Enviar Veredicto
+        </Button>
       )}
       {flash && (
         <>

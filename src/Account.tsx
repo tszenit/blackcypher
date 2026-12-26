@@ -11,13 +11,84 @@ import {
   FileText,
   LockKeyhole,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Password, Modal } from "./ui/base";
-import { useAccount, manage } from "./store";
-import { online, request, message } from "./service";
+import { useAccount, manage, loadCatalog } from "./store";
+import { online, request, message, pesos, type Profile } from "./service";
+import { LegalLinks } from "./Legal";
 import { useCase, useNav } from "./nav";
 import { label } from "./data/caseSchema";
 
+type Purchase = {
+  id: string;
+  title: string;
+  kind: string;
+  amount: number;
+  status: string;
+  delivery: string;
+  tracking: string;
+  created: number;
+};
+function Purchases() {
+  const [list, set] = useState<Purchase[]>([]),
+    [text, say] = useState("");
+  useEffect(() => {
+    request<Purchase[]>("purchases").then(set, (e) => say(message(e)));
+  }, []);
+  return (
+    <section className="card stack">
+      <h2>Mis compras</h2>
+      <AccountForm
+        className="stack gap-3"
+        onAction={async (form) => {
+          try {
+            await request("redeem", { code: new FormData(form).get("code") });
+            await loadCatalog();
+            form.reset();
+            say("Código aceptado. El caso está en el catálogo.");
+          } catch (e) {
+            say(message(e));
+          }
+        }}
+      >
+        <label>
+          ¿Tienes un código del sobre?
+          <input
+            name="code"
+            required
+            maxLength={14}
+            placeholder="XXXXX-XXXXX"
+            className="font-mono"
+            autoCapitalize="characters"
+            autoComplete="off"
+          />
+        </label>
+        <Button type="submit" className="gold">
+          Canjear código
+        </Button>
+      </AccountForm>
+      {text && <p role="status">{text}</p>}
+      {list.map((o) => (
+        <div className="row" key={o.id}>
+          <div>
+            <b>{o.title}</b>
+            <small className="block">
+              {o.kind === "kit" ? "Sobre físico" : "Acceso digital"} ·{" "}
+              {new Date(o.created).toLocaleDateString("es-CL")} · {o.id}
+            </small>
+            {o.delivery && (
+              <small className="block accent">
+                {o.delivery}
+                {o.tracking && " · " + o.tracking}
+              </small>
+            )}
+          </div>
+          <span>{o.status === "refunded" ? "Devuelto" : pesos(o.amount)}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
 export function Account() {
   const { user, update, logout } = useAccount();
   const { go } = useNav();
@@ -60,7 +131,7 @@ export function Account() {
           "Mis Casos",
           "Amigos",
           ...(user.owner && online ? ["Administración"] : []),
-          "Cambiar contraseña",
+          ...(!online || user.password ? ["Cambiar contraseña"] : []),
           "Notificaciones",
         ].map((t) => (
           <Button
@@ -77,6 +148,7 @@ export function Account() {
           </Button>
         ))}
       </div>
+      {online && <Purchases />}
       <section className="card danger stack">
         <h2>Sesión y privacidad</h2>
         <Button
@@ -97,18 +169,44 @@ export function Account() {
             Borrar cuenta
           </Button>
         )}
+        <div className="flex justify-center">
+          <LegalLinks />
+        </div>
         {!modal && error && <p role="alert">{error}</p>}
       </section>
       {modal && (
         <Modal title={modal} close={close}>
           {modal === "Notificaciones" ? (
-            <Button
-              role="switch"
-              aria-checked={user.alerts}
-              onClick={() => update({ alerts: !user.alerts })}
-            >
-              Avisos de pistas · {user.alerts ? "Activados" : "Desactivados"}
-            </Button>
+            <div className="stack gap-3">
+              <Button
+                role="switch"
+                aria-checked={user.alerts}
+                onClick={() => update({ alerts: !user.alerts })}
+              >
+                Avisos de pistas · {user.alerts ? "Activados" : "Desactivados"}
+              </Button>
+              {online && (
+                <Button
+                  role="switch"
+                  aria-checked={!!user.marketing}
+                  onClick={async () => {
+                    try {
+                      update(
+                        await request<Profile>("preferences", {
+                          marketing: !user.marketing,
+                        }),
+                      );
+                    } catch (e) {
+                      set(message(e));
+                    }
+                  }}
+                >
+                  Novedades por correo ·{" "}
+                  {user.marketing ? "Activadas" : "Desactivadas"}
+                </Button>
+              )}
+              {error && <p role="alert">{error}</p>}
+            </div>
           ) : (
             <AccountForm
               className="stack"
@@ -121,7 +219,8 @@ export function Account() {
                 if (busy) return;
                 const data = new FormData(form);
                 const invalid = !deletion && passwordCheck.validate(data);
-                if (!data.get("old"))
+                const known = !(online && deletion && !user.password);
+                if (known && !data.get("old"))
                   return set("Escribe tu contraseña actual.");
                 if (invalid) {
                   const field = form.elements.namedItem(invalid);
@@ -148,7 +247,9 @@ export function Account() {
                 }
               }}
             >
-              <Password label="Contraseña actual" name="old" />
+              {!(online && deletion && !user.password) && (
+                <Password label="Contraseña actual" name="old" />
+              )}
               {deletion ? (
                 <label>
                   Se borrarán tu cuenta, amistades y notas. Escribe ELIMINAR
@@ -221,10 +322,10 @@ export function Backup() {
             <b>BLACK CYPHER / {label(c)}</b>
             <hr />
             <h2>{doc.title}</h2>
-            {doc.plan && (
+            {doc.plan && c.plan && (
               <svg viewBox="0 0 620 408">
                 <path stroke="#222" strokeWidth={4} fill="none" d={c.plan} />
-                {c.rooms.map((a) => (
+                {c.rooms?.map((a) => (
                   <text
                     key={a.name}
                     textAnchor="middle"

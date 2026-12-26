@@ -95,7 +95,12 @@ async function play(size, name) {
 try {
   // Acceso y seguridad del servidor
   const api = client(port);
-  const account = { name: "Ana", email: " ANA@example.org ", password };
+  const account = {
+    name: "Ana",
+    email: " ANA@example.org ",
+    password,
+    terms: true,
+  };
   const ana = (await api("register", account)).body;
   assert.equal(ana.email, "ana@example.org");
   assert.equal((await client(port)("register", account)).status, 409);
@@ -114,6 +119,17 @@ try {
     ).status,
     400,
   );
+  assert.equal(
+    (
+      await client(port)("register", {
+        ...account,
+        email: "x@example.org",
+        terms: false,
+      })
+    ).status,
+    400,
+    "sin aceptar los términos no hay cuenta",
+  );
   assert.equal((await client(port)("catalog")).status, 401);
   assert.equal(
     (await api("catalog", {}, { Origin: "https://otro.example" })).status,
@@ -130,6 +146,7 @@ try {
   await admin.getByLabel("Contraseña", { exact: true }).fill(password);
   await button(admin, "Entrar a Black Cypher").click();
   await button(admin, "Administración").click();
+  await button(admin, "Casos").click();
   await button(admin, "Crear caso").click();
   await admin.locator("[name=category]").selectOption("Cooperativo");
   for (const [key, value] of Object.entries({

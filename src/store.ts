@@ -138,7 +138,7 @@ export async function loadCatalog() {
   replaceCatalog(list);
   useStore.setState((s) => ({ version: s.version + 1 }));
 }
-async function connect(profile: Profile) {
+export async function connect(profile: Profile) {
   const list = await request<CaseSchema[]>("catalog");
   replaceCatalog(list);
   const progress = read<Pick<Account, "cases" | "alerts">>(
@@ -210,6 +210,7 @@ export async function authenticate(
   name: string,
   email: string,
   password: string,
+  marketing = false,
 ) {
   if (online)
     return connect(
@@ -217,6 +218,8 @@ export async function authenticate(
         name,
         email,
         password,
+        marketing,
+        terms: signup,
       }),
     );
   const u = localAccounts()[email],
