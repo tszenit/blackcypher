@@ -31,5 +31,6 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Panel con resumen, casos, precios, promociones con temporada y cupón, ventas y despachos, códigos, personas, correos y ajustes.
 - Un caso gratuito publicado que pasa a pagado desde Precios sigue abierto para las cuentas existentes.
 - Verificado con proveedores falsos locales: pagos aprobados, rechazados, anulados, alterados, repetidos y con corte; Google; correo; permisos; tres tamaños.
+- Con el ambiente de integración real de Transbank se comprobó crear y consultar una transacción. Después respondió 403 desde la nube: falta abrir la página de pago y confirmar una compra con tarjeta de prueba desde otro equipo.
 - Sin verificar: Google y Resend reales, un cobro real y los textos legales, que necesitan revisión de un abogado.
 - Pendiente para tiendas de aplicaciones: servidor público, compras integradas de Apple para contenido digital, versión conectada de iOS y Android, y compilación en Mac.
