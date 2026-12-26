@@ -2,12 +2,14 @@
 // El expediente es efímero: vive solo en este archivo y nunca entra en la aplicación.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { schema } from "../server/schema.mjs";
-import { priceOf } from "../server/commerce.mjs";
+import { inForce, priceOf } from "../server/commerce.mjs";
 
 const evidence =
   "La cerradura del archivo se abrió a las 21:40 con la tarjeta del guardia, Iván Rojas. A esa hora él declaró estar en la entrada.";
 const sample = schema.parse({
-  id: "PRUEBA",
+  id: "01",
+  level: "Alto",
+  hours: "2–3 hrs",
   title: "Recorrido de prueba",
   category: "Cooperativo",
   cover: "letter",
@@ -97,7 +99,9 @@ const sample = schema.parse({
 
 // Segundo expediente: pagado, con secciones propias y sin terminal ni audios.
 const paid = schema.parse({
-  id: "PRUEBA-2",
+  id: "02",
+  level: "Medio",
+  hours: "1–2 hrs",
   title: "Cartas de prueba",
   category: "Desaparición",
   cover: "tower",
@@ -136,7 +140,7 @@ const paid = schema.parse({
 });
 
 // Se ejecuta en el navegador y responde en memoria lo que respondería el servidor.
-function simulate(samples, priceOf) {
+function simulate(samples, priceOf, inForce) {
   const user = {
     id: "BC-RECORRIDO",
     name: "Visita",
@@ -171,9 +175,24 @@ function simulate(samples, priceOf) {
         cases: [],
         coupon: "",
         theme: "anio-nuevo",
-        banner: "Año Nuevo · 20 % en todos los casos",
+        banner:
+          "Parte el año con un caso pendiente. Elige el tuyo, junta a tu gente y descubran quién miente.",
         starts: now - 86400000,
         ends: now + 864000000,
+        active: true,
+      },
+      {
+        id: 2,
+        name: "San Valentín",
+        type: "percent",
+        value: 15,
+        kind: "kit",
+        cases: [],
+        coupon: "",
+        theme: "san-valentin",
+        banner: "Un caso para resolver de a dos",
+        starts: now - 3600000,
+        ends: now + 45 * 86400000,
         active: true,
       },
     ],
@@ -218,18 +237,14 @@ function simulate(samples, priceOf) {
     })),
   };
   const owned = new Set();
-  const live = () =>
-    store.promos.filter(
-      (p) =>
-        p.active && p.starts <= Date.now() && Date.now() < p.ends && !p.coupon,
-    );
+  const top = () => inForce(store.promos, Date.now()).find((p) => !p.coupon);
   const quote = (b) => {
     const c = rows.find((r) => r.data.id === b.id).data,
       kit = b.kind === "kit",
       q = priceOf(
         c,
         kit ? "kit" : "digital",
-        store.promos,
+        inForce(store.promos, Date.now()),
         Date.now(),
         b.coupon,
       ),
@@ -258,16 +273,26 @@ function simulate(samples, priceOf) {
           hasCode: !!c.solution,
           available: !c.price || owned.has(c.id),
           offers: {
-            digital: priceOf(c, "digital", store.promos, Date.now()),
-            kit: priceOf(c, "kit", store.promos, Date.now()),
+            digital: priceOf(
+              c,
+              "digital",
+              inForce(store.promos, Date.now()),
+              Date.now(),
+            ),
+            kit: priceOf(
+              c,
+              "kit",
+              inForce(store.promos, Date.now()),
+              Date.now(),
+            ),
           },
         })),
     config: () => ({
       ...store.settings,
-      version: JSON.stringify([live(), rows.map((r) => [r.published, r.data])]),
-      promo: live().find((p) => p.theme) ?? live()[0] ?? null,
-      theme: live().find((p) => p.theme)?.theme ?? "",
-      banner: live().find((p) => p.banner)?.banner ?? store.settings.banner,
+      version: JSON.stringify([top(), rows.map((r) => [r.published, r.data])]),
+      promo: top() ? { ...top(), some: top().cases.length > 0 } : null,
+      theme: top()?.theme ?? "",
+      banner: top()?.banner || store.settings.banner,
       google: false,
       mail: false,
       webpay: "integration",
@@ -277,7 +302,7 @@ function simulate(samples, priceOf) {
     redeem(b) {
       if (b.code.trim().toUpperCase() !== "PRUEB-A2345")
         fail("El código no existe o ya se usó.");
-      owned.add("PRUEBA-2");
+      owned.add("02");
       return true;
     },
     quote,
@@ -306,6 +331,7 @@ function simulate(samples, priceOf) {
       const paid = store.orders.filter((o) => o.status === "paid");
       return {
         ...store,
+        shown: top()?.id,
         cases: rows.map((r) => ({
           id: r.data.id,
           title: r.data.title,
@@ -393,7 +419,7 @@ for (const [name, start] of [
     readFileSync("dist/Black-Cypher.html", "utf8").replace(
       "<head>",
       () =>
-        `<head><meta name="bc-service" content="online"><script>${start}(${simulate})(${data},${priceOf})</script>`,
+        `<head><meta name="bc-service" content="online"><script>${start}(${simulate})(${data},${priceOf},${inForce})</script>`,
     ),
   );
   console.log(file);

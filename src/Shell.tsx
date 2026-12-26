@@ -1,7 +1,7 @@
 import { Investigation } from "./Investigation";
 import { CaseLaunchOverlay } from "./Launch";
 import { AnimatePresence, LayoutGroup } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   Folder,
@@ -14,13 +14,10 @@ import {
   LibraryBig,
   CircleUserRound,
   ChevronLeft,
-  Minus,
-  Square,
-  X,
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
-import { BlackCypherLogo, Button, Change, Modal, spring } from "./ui/base";
+import { BlackCypherLogo, Button, Change, spring } from "./ui/base";
 import { useNav, pageOf, useCase, type Page } from "./nav";
 import { catalog, label, sectionsOf } from "./data/caseSchema";
 import { Account, Backup } from "./Account";
@@ -72,8 +69,6 @@ export function Shell() {
   const { page, launch, id } = useNav();
   const { c, r: record, user, go } = useCase();
   const r = c?.id === id ? record : undefined;
-  const [mini, minimize] = useState(false),
-    [focus, expand] = useState(false);
   const sections = c?.id === id && r ? sectionsOf(c) : [];
   const playing = sections.some((x) => pageOf(x) === page);
   const back = "Mis Casos";
@@ -98,7 +93,7 @@ export function Shell() {
     );
   }
   return (
-    <div className={focus ? "shell focus" : "shell"}>
+    <div className="shell">
       <AnimatePresence>
         {launch && c && r && <CaseLaunchOverlay />}
       </AnimatePresence>
@@ -114,31 +109,11 @@ export function Shell() {
             </Button>
           )}
           <BlackCypherLogo />
-          <strong className="metal">BLACK CYPHER</strong>
+          <strong className="metal wordmark">BLACK CYPHER</strong>
         </div>
         <span className="hidden lg:block">
           {r && playing ? label(c) : page}
         </span>
-        <div className="window hidden lg:flex">
-          <Button aria-label="Minimizar" onClick={() => minimize(true)}>
-            <Minus />
-          </Button>
-          <Button
-            aria-label="Maximizar o restaurar"
-            onClick={() => expand(!focus)}
-          >
-            <Square />
-          </Button>
-          <Button
-            aria-label="Cerrar vista"
-            onClick={() => {
-              if (page === "Mis Casos") minimize(true);
-              else go("Mis Casos");
-            }}
-          >
-            <X />
-          </Button>
-        </div>
         <div className="lg:hidden">
           <Button
             className="link"
@@ -196,13 +171,6 @@ export function Shell() {
       </main>
       {["Mis Casos", "Catálogo", "Mi Cuenta", "Amigos"].includes(page) && (
         <nav>{[home, store, friends, account].map((x) => item(x, true))}</nav>
-      )}
-      {mini && (
-        <Modal title="Black Cypher" close={() => minimize(false)}>
-          <Button className="gold w-full" onClick={() => minimize(false)}>
-            Restaurar ventana
-          </Button>
-        </Modal>
       )}
     </div>
   );

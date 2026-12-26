@@ -4,6 +4,17 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 export const TERMS = 1;
 const env = process.env;
 
+// Una sola promoción general a la vez: la que termina antes y, si empatan, la más nueva. Los cupones siguen aparte.
+export function inForce(promos, now) {
+  const live = promos.filter(
+    (p) => p.active && p.starts <= now && now < p.ends,
+  );
+  const [top] = live
+    .filter((p) => !p.coupon)
+    .sort((a, b) => a.ends - b.ends || b.id - a.id);
+  return live.filter((p) => p.coupon || p === top);
+}
+
 // Precio final de un caso. También la usa tests/recorrido.mjs: debe seguir siendo autónoma.
 export function priceOf(c, kind, promos, now, coupon = "") {
   const base = (kind === "kit" ? c.kitPrice : c.price) ?? 0;

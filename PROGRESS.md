@@ -42,3 +42,11 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - /panel abre Administración para el propietario.
 - native/ admite BC_URL para crear apps conectadas al servidor. Compilar con esa variable y probar pago e ingreso en teléfonos queda pendiente hasta tener el servidor público.
 - node tests/recorrido.mjs genera también Black-Cypher-panel.html.
+
+## Hito 17 · Una promoción a la vez y lenguaje cercano (26-12-2026)
+
+- El catálogo sigue las capturas del dueño: etiquetas en cápsula, contador con separador, formato con precio «desde», nivel y duración opcionales por caso, y logo con centro carmesí.
+- Solo rige una promoción general: la activa que termina antes (si empatan, la más nueva). Manda en precios, temporada y contador. Las demás quedan «EN ESPERA» en el panel y los cupones funcionan aparte. Al llegar a cero, la app pide la siguiente.
+- Textos reescritos en lenguaje cotidiano, «¿Cómo se juega?», notas manuscritas con Caveat y sin controles de ventana simulados.
+- Un caso ya disponible siempre se puede abrir desde el catálogo, también con el formato de sobre elegido.
+- Verificado con las cuatro suites en tres tamaños. Sin probar en equipos físicos.

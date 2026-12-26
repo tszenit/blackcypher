@@ -19,6 +19,8 @@ export const schema = z
     id: identifier,
     title: text(90),
     summary: text(1500),
+    level: z.enum(["Inicial", "Medio", "Alto", "Experto"]).optional(),
+    hours: text(20).optional(),
     category: z
       .enum(["Investigación", "Desaparición", "Robo", "Cooperativo"])
       .default("Investigación"),

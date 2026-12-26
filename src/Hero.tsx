@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { animate, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { Button } from "./ui/base";
-import { pesos, useConfig, type Config } from "./service";
+import { Button, Modal } from "./ui/base";
+import { getConfig, pesos, useConfig, type Config } from "./service";
 
 // Título y partículas de cada temporada. El nombre, el aviso y las fechas vienen del panel.
 const seasons: Record<string, [title: string, mode: string]> = {
@@ -100,17 +100,28 @@ const offer = (p: Promo) =>
   p.type === "percent"
     ? p.value + "% OFF"
     : p.type === "amount"
-      ? "−" + pesos(p.value)
+      ? pesos(p.value) + " menos"
       : p.type === "price"
         ? "A " + pesos(p.value)
-        : "EDICIÓN ESPECIAL";
+        : "Edición especial";
+const scope = (p: Promo) =>
+  p.some
+    ? "en casos elegidos"
+    : p.kind === "kit"
+      ? "en sobres"
+      : p.kind === "digital"
+        ? "en digital"
+        : "en todos los casos";
 function Countdown({ promo }: { promo: Promo }) {
   const [now, tick] = useState(Date.now);
+  const left = Math.max(0, Math.floor((promo.ends - now) / 1000)),
+    over = !left;
   useEffect(() => {
+    // Al llegar a cero se pide la promoción siguiente y los precios normales.
+    if (over) return void getConfig(true).catch(() => {});
     const id = setInterval(() => tick(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
-  const left = Math.max(0, Math.floor((promo.ends - now) / 1000));
+  }, [over]);
   const parts: [number, string][] = [
     [Math.floor(left / 86400), "Días"],
     [Math.floor(left / 3600) % 24, "Hrs"],
@@ -120,8 +131,11 @@ function Countdown({ promo }: { promo: Promo }) {
   return (
     <div className="countdown">
       <div className="row">
-        <small>Termina en</small>
-        <span className="tag gold-tag">{offer(promo)}</span>
+        <span>Se termina en</span>
+        <span className="tag gold-tag">
+          {offer(promo)}
+          <span className="max-sm:hidden"> · {promo.name}</span>
+        </span>
       </div>
       <div className="clock" role="timer" aria-label="Tiempo restante">
         {parts.map(([n, unit]) => (
@@ -131,39 +145,95 @@ function Countdown({ promo }: { promo: Promo }) {
           </div>
         ))}
       </div>
+      <p className="hand">
+        Tienes hasta el{" "}
+        {new Date(promo.ends).toLocaleDateString("es-CL", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        })}
+      </p>
     </div>
   );
 }
+const steps = [
+  [
+    "Elige un caso",
+    "Puedes jugarlo solo en la app o pedir el sobre, que llega a tu casa con los papeles y un código.",
+  ],
+  [
+    "Investiga a tu ritmo",
+    "Lee, compara lo que dice cada persona y anota lo que no calza. Puedes parar y seguir otro día.",
+  ],
+  [
+    "Di quién fue",
+    "Tú das el veredicto. Si te equivocas, vuelves a las pruebas y lo intentas de nuevo.",
+  ],
+];
 export function Hero() {
   const config = useConfig((s) => s.config);
   const promo = config?.promo;
+  const [help, explain] = useState(false);
   return (
     <Frame>
       <div className="hero">
         <div className="stack">
           <div className="flex flex-wrap gap-2">
-            <span className="tag red-tag">● Operación activa</span>
-            <span className="tag">{promo?.name || "Acceso clasificado"}</span>
+            <span className="tag red-tag">
+              <i className="dot" />
+              {promo?.name ?? "Casos de ficción"}
+            </span>
+            {promo && promo.type !== "none" && (
+              <span className="tag gold-tag">
+                {offer(promo)} {scope(promo)}
+              </span>
+            )}
           </div>
           <h1>{(seasons[config?.theme ?? ""] ?? seasons[""])[0]}</h1>
           <p>
             {config?.banner ||
-              "Expedientes sellados, evidencia digital y una interfaz forense para investigar desde Chile."}
+              "Te llega un sobre sellado con papeles y un código. Abres el caso en la app, revisas las pruebas y decides quién miente."}
           </p>
-          <Button
-            className="primary self-start"
-            onClick={() =>
-              document
-                .querySelector(".products")
-                ?.scrollIntoView({ behavior: "smooth" })
-            }
-          >
-            Elegir expediente
-            <ArrowRight size={18} />
-          </Button>
+          <div className="actions">
+            <Button
+              className="primary"
+              onClick={() =>
+                document
+                  .querySelector(".products")
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
+            >
+              Elegir un caso
+              <ArrowRight size={18} />
+            </Button>
+            <Button onClick={() => explain(true)}>¿Cómo se juega?</Button>
+          </div>
         </div>
-        {promo && <Countdown promo={promo} />}
+        {promo ? (
+          <Countdown promo={promo} />
+        ) : (
+          <div
+            className="kit-photo"
+            role="img"
+            aria-label="Sobre negro sellado con lacre"
+          />
+        )}
       </div>
+      {help && (
+        <Modal title="Cómo se juega" close={() => explain(false)}>
+          <ol className="stack steps">
+            {steps.map(([title, text], i) => (
+              <li key={title}>
+                <span className="hand">{i + 1}</span>
+                <div>
+                  <b>{title}</b>
+                  <p>{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Modal>
+      )}
     </Frame>
   );
 }

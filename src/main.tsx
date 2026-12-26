@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect } from "react";
 import { AnimatePresence, MotionConfig, useReducedMotion } from "framer-motion";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/jetbrains-mono";
+import "@fontsource/caveat/latin-600.css";
 import "./styles/theme.css";
 import "./styles/studio.css";
 import { restore, useAccount, useStore } from "./store";

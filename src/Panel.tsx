@@ -39,6 +39,7 @@ type Order = {
 type Data = {
   settings: Record<string, string | number>;
   promos: Promo[];
+  shown?: number;
   orders: Order[];
   users: {
     id: string;
@@ -389,6 +390,11 @@ function Promotions({ d, run, busy }: { d: Data; run: Run; busy: boolean }) {
       <Button className="primary self-start" onClick={() => open({})}>
         Nueva promoción
       </Button>
+      <small>
+        La app muestra una sola promoción, con su contador: la activa que
+        termina antes. Las demás quedan en espera y no cambian los precios. Los
+        cupones funcionan aparte.
+      </small>
       {!d.promos.length && (
         <p className="card">Aún no hay promociones programadas.</p>
       )}
@@ -396,13 +402,17 @@ function Promotions({ d, run, busy }: { d: Data; run: Run; busy: boolean }) {
         <section className="card stack" key={p.id}>
           <div className="row flex-wrap">
             <h2>{p.name}</h2>
-            <Badge on={p.active && p.starts <= now && now < p.ends}>
+            <Badge on={p.id === d.shown}>
               {!p.active
                 ? "PAUSADA"
                 : now < p.starts
                   ? "PROGRAMADA"
                   : now < p.ends
-                    ? "VIGENTE"
+                    ? p.id === d.shown
+                      ? "EN LA APP"
+                      : p.coupon
+                        ? "CUPÓN ACTIVO"
+                        : "EN ESPERA"
                     : "TERMINADA"}
             </Badge>
           </div>

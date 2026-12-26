@@ -289,6 +289,21 @@ try {
       .status,
     400,
   );
+  // Con varias activas manda solo la que termina antes, aunque descuente menos
+  let shown = await panel("promo", {
+    data: { ...promo, name: "Lejana", value: 70, ends: promo.ends + 9e6 },
+  });
+  assert.equal((await quote({})).total, 8000);
+  assert.equal((await max("config")).body.promo.name, "Navidad");
+  const near = shown.promos.find(
+    (p) => p.name === "Navidad" && p.id === shown.shown,
+  );
+  assert.ok(near);
+  await panel("promo", { data: { ...near, active: false } });
+  assert.equal((await quote({})).total, 3000);
+  assert.equal((await max("config")).body.promo.name, "Lejana");
+  await panel("promo", { data: near });
+  assert.equal((await quote({})).total, 8000);
   step("Promociones, cupones y temporada");
 
   // Sobre físico: despacho, código único y canje
@@ -426,14 +441,14 @@ try {
       await button(page, "Catálogo").first().click();
       await page.screenshot({ path: `test-results/tienda-${size}.png` });
       const item = page.locator(".product", { hasText: "Caso P1" });
-      await button(page, "Sobre físico + app").click();
+      await page.getByRole("button", { name: /Sobre físico \+ app/ }).click();
       await page.screenshot({ path: `test-results/formato-${size}.png` });
       await button(page, "Pedir sobre").click();
       await page.getByText("$19.000").waitFor();
       await page.screenshot({ path: `test-results/sobre-${size}.png` });
       await fits();
       await button(page, "Cerrar").click();
-      await button(page, "Solo digital").click();
+      await page.getByRole("button", { name: /Solo digital/ }).click();
       await item.getByRole("button", { name: /Comprar acceso/ }).click();
       await page.getByText("$8.000").last().waitFor();
       await button(page, "Pagar con Webpay").click();
@@ -441,13 +456,13 @@ try {
       await page.getByRole("heading", { name: "Mis casos" }).waitFor();
       await button(page, "Catálogo").first().click();
       await item.getByRole("button", { name: "Ver expediente" }).click();
-      await button(page, "Entrar al Caso").click();
+      await button(page, "Entrar al caso").click();
       await page.getByText("TEXTO-PAGADO").first().waitFor();
       assert.equal(await button(page, "Terminal").count(), 0);
       await button(page, "Testigos").first().waitFor();
       await page.screenshot({ path: `test-results/secciones-${size}.png` });
       await fits();
-      await button(page, "Enviar Veredicto").click();
+      await button(page, "Dar mi veredicto").click();
       await page.locator("select[name=person]").selectOption("Iván Rojas");
       assert.equal(await page.getByLabel("Código final").count(), 0);
       await button(page, "Confirmar veredicto").click();
@@ -471,15 +486,17 @@ try {
   await phone.getByLabel(/Tengo 14 años/).check();
   await button(phone, "Crear mi cuenta").click();
   await button(phone, "Catálogo").first().click();
-  await phone.getByText("$8.000").waitFor();
+  await phone.getByRole("button", { name: /Solo digital/ }).click();
+  await phone.locator(".money", { hasText: "$8.000" }).waitFor();
   await panel("promo", {
     data: { ...promo, name: "Cyber", value: 50, theme: "cyber", banner: "Hoy" },
   });
   await phone.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
-  await phone.getByText("$5.000").waitFor();
-  await phone.getByText("50% OFF").waitFor();
+  await phone.locator(".money", { hasText: "$5.000" }).waitFor();
+  await phone.locator(".countdown", { hasText: "50% OFF · Cyber" }).waitFor();
+  assert.equal(await phone.locator(".countdown").count(), 1);
   assert.equal(
     await phone.evaluate(() => document.documentElement.dataset.season),
     "cyber",
@@ -541,10 +558,34 @@ try {
       await page.getByLabel("Temporada").selectOption("halloween");
       await button(page, "Guardar promoción").click();
       await page.getByText("Promoción guardada.").waitFor();
-      assert.equal(
-        await page.evaluate(() => document.documentElement.dataset.season),
-        "halloween",
-      );
+      // Cyber termina antes: Halloween espera su turno hasta que se retira Cyber
+      const season = () =>
+        page.evaluate(() => document.documentElement.dataset.season);
+      const row = (name) =>
+        page.locator("section.card", {
+          has: page.getByRole("heading", { name, exact: true }),
+        });
+      await row("Halloween").getByText("EN ESPERA").waitFor();
+      assert.equal(await page.getByText("EN LA APP").count(), 1);
+      assert.equal(await season(), "cyber");
+      for (const name of ["Cyber", "Navidad"])
+        while (await row(name).count()) {
+          const left = await row(name).count();
+          await row(name)
+            .first()
+            .getByRole("button", { name: "Eliminar" })
+            .click();
+          await page.waitForFunction(
+            ([n, c]) =>
+              [...document.querySelectorAll("section.card h2")].filter(
+                (h) => h.textContent === n,
+              ).length < c,
+            [name, left],
+          );
+        }
+      await row("Lejana").getByRole("button", { name: "Eliminar" }).click();
+      await row("Halloween").getByText("EN LA APP").waitFor();
+      assert.equal(await season(), "halloween");
     }
     assert.deepEqual(page.errors, []);
     await page.context().close();

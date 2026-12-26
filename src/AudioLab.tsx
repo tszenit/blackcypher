@@ -183,7 +183,7 @@ export function AudioLab() {
     <div className="split">
       <div className="stack">
         <section className="card stack">
-          <h2 className="accent">Editor de Voz</h2>
+          <h2 className="accent">Mesa de audio</h2>
           <canvas
             aria-label="Onda del audio"
             ref={wave}
@@ -246,7 +246,7 @@ export function AudioLab() {
           {error && <p role="alert">{error}</p>}
         </section>
         <section className="card stack grow">
-          <h2 className="accent">Audios del Caso</h2>
+          <h2 className="accent">Audios del caso</h2>
           {c.tracks!.map((t) => (
             <Button
               key={t.name}
@@ -301,13 +301,13 @@ export function AudioLab() {
               />
             ))}
           </div>
-          <small>Análisis de Voz</small>
+          <small>Análisis de voz</small>
         </div>
         {clue && complete ? (
           <>
-            <b className="accent">Transcripción Completada</b>
+            <b className="accent">Transcripción completa</b>
             <section className="card active stack">
-              <h3 className="accent">Pista Desbloqueada</h3>
+              <h3 className="accent">Encontraste una pista</h3>
               <code>{clue}</code>
             </section>
           </>

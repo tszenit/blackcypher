@@ -34,7 +34,8 @@ let notice = online
   ? (results[new URLSearchParams(location.search).get("pago") ?? ""] ?? "")
   : "";
 if (notice) history.replaceState(null, "", "/");
-const pill = (o: Offer) => "−" + Math.round((1 - o.total / o.base) * 100) + "%";
+const pill = (o: Offer) =>
+  "−" + Math.round((1 - o.total / o.base) * 100) + "% OFF";
 // Inclina la ficha hacia el puntero. El movimiento reducido lo anula en CSS.
 function tilt(e: PointerEvent<HTMLElement>) {
   if (e.pointerType !== "mouse") return;
@@ -51,20 +52,23 @@ function level(e: PointerEvent<HTMLElement>) {
   e.currentTarget.style.setProperty("--rx", "0deg");
   e.currentTarget.style.setProperty("--ry", "0deg");
 }
-function Envelope({ c }: { c: CaseSchema }) {
+function Envelope({ c, status }: { c: CaseSchema; status: string }) {
   return (
-    <div className={"dossier " + c.cover} aria-hidden>
-      <span className="tag">Caso #{c.id}</span>
-      <span className="tag red-tag">Confidencial</span>
-      <div className="envelope">
+    <div className={"dossier " + c.cover}>
+      <span className="tag">
+        Caso #{c.id}
+        {c.level && " · Nivel " + c.level}
+      </span>
+      <span className="tag red-tag">{status}</span>
+      <div className="envelope" aria-hidden>
         <svg viewBox="0 0 256 160" preserveAspectRatio="none">
           <path d="M0 0 128 84 256 0M0 160 98 64M256 160 158 64" />
         </svg>
         <span className="lacre">
-          <BlackCypherLogo size={26} />
+          <BlackCypherLogo size={34} />
         </span>
-        <small>EXPEDIENTE #{c.id}</small>
-        <i>TOP SECRET</i>
+        <span className="hand">Expediente {c.id}</span>
+        <i>{c.cover === "tower" ? "Clasificado" : "Reservado"}</i>
       </div>
     </div>
   );
@@ -74,7 +78,7 @@ export function Shop({ library }: { library: boolean }) {
   const [busy, wait] = useState(false),
     [info, set] = useState(notice),
     [buying, buy] = useState<{ c: CaseSchema; kind: "digital" | "kit" }>();
-  const [kit, format] = useState(false);
+  const [kit, format] = useState(true);
   const version = useConfig((s) => s.config?.version);
   useEffect(() => {
     notice = "";
@@ -131,32 +135,42 @@ export function Shop({ library }: { library: boolean }) {
       {!library && !!list.length && <Hero />}
       <div className="row flex-wrap">
         <div>
-          <div className="kicker">
-            {library ? "Archivo personal" : "Black Cypher"}
-          </div>
           <h1>{library ? "Mis casos" : "Selecciona tu investigación"}</h1>
         </div>
-        {online && (
-          <Button onClick={refresh} disabled={busy}>
-            <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
-            Actualizar
-          </Button>
-        )}
-      </div>
-      {kits && (
-        <div className="segments format" role="group" aria-label="Formato">
-          {["Solo digital", "Sobre físico + app"].map((t, i) => (
+        <div className="flex items-center gap-3 flex-wrap">
+          {kits && (
+            <div className="segments format" role="group" aria-label="Formato">
+              {(["digital", "kit"] as const).map((k) => {
+                const on = kit === (k === "kit"),
+                  from = Math.min(
+                    ...list.map((x) => x.offers?.[k].total || Infinity),
+                  );
+                return (
+                  <Button
+                    key={k}
+                    aria-pressed={on}
+                    onClick={() => format(k === "kit")}
+                  >
+                    {on && <span className="indicator" />}
+                    {k === "kit" ? "Sobre físico + app" : "Solo digital"}
+                    {from < Infinity && <small>desde {pesos(from)}</small>}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+          {online && (
             <Button
-              key={t}
-              aria-pressed={kit === !!i}
-              onClick={() => format(!!i)}
+              aria-label="Actualizar"
+              title="Actualizar"
+              onClick={refresh}
+              disabled={busy}
             >
-              {kit === !!i && <span className="indicator gold" />}
-              {t}
+              <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
             </Button>
-          ))}
+          )}
         </div>
-      )}
+      </div>
       {info && (
         <div role="status" className="card accent">
           {info}
@@ -174,21 +188,21 @@ export function Shop({ library }: { library: boolean }) {
                 <h2>
                   {library
                     ? "Hola, " + user.name.split(" ")[0] + "."
-                    : "El próximo expediente está en desarrollo."}
+                    : "Estamos terminando el primer caso."}
                 </h2>
                 <p>
                   {library
                     ? catalog.length
-                      ? "Elige un caso del catálogo. Aquí podrás retomar tu investigación."
-                      : "Estamos preparando los primeros casos. Mientras tanto, puedes armar tu equipo de investigación."
-                    : "Estamos revisando las pruebas, las declaraciones y cada detalle de la historia antes de abrir el caso."}
+                      ? "Todavía no empiezas ninguno. Elige uno del catálogo y acá quedará guardado."
+                      : "Todavía no hay casos publicados. Mientras tanto, invita a alguien para investigar juntos."
+                    : "Falta revisar que cada pista calce. Cuando esté listo, aparecerá acá."}
                 </p>
                 {catalog.length ? (
                   <Button
                     className="primary self-start"
                     onClick={() => go("Catálogo")}
                   >
-                    Explorar el catálogo
+                    Ver el catálogo
                     <ArrowRight size={18} />
                   </Button>
                 ) : (
@@ -220,8 +234,8 @@ export function Shop({ library }: { library: boolean }) {
                 <strong>{library ? "Catálogo de casos" : "Mis casos"}</strong>
                 <small>
                   {library
-                    ? "Consulta los próximos estrenos."
-                    : "Vuelve a tu archivo personal."}
+                    ? "Mira lo que hay para investigar."
+                    : "Sigue donde quedaste."}
                 </small>
               </span>
               <ArrowRight />
@@ -230,7 +244,7 @@ export function Shop({ library }: { library: boolean }) {
               <UsersRound />
               <span>
                 <strong>Mi equipo</strong>
-                <small>Comparte tu código de investigador.</small>
+                <small>Invita a alguien con tu código.</small>
               </span>
               <ArrowRight />
             </Button>
@@ -250,25 +264,25 @@ export function Shop({ library }: { library: boolean }) {
                 onPointerMove={tilt}
                 onPointerLeave={level}
               >
-                <Envelope c={x} />
+                <Envelope
+                  c={x}
+                  status={
+                    !x.available
+                      ? "Confidencial"
+                      : item?.solved
+                        ? "Resuelto"
+                        : item?.started
+                          ? "En curso"
+                          : "Disponible"
+                  }
+                />
                 <div className="stack">
-                  <div className="row flex-wrap">
-                    <span className="tag">
-                      {sale
-                        ? kind === "kit"
-                          ? "Sobre físico + app"
-                          : "Acceso digital"
-                        : item?.solved
-                          ? "Resuelto"
-                          : item?.started
-                            ? "En curso"
-                            : "Disponible"}
-                    </span>
-                    <small className="font-mono">{x.category}</small>
+                  <div className="row">
+                    <h2>{label(x)}</h2>
+                    <small className="hours">{x.hours || x.category}</small>
                   </div>
-                  <h2>{label(x)}</h2>
                   <p>{x.summary}</p>
-                  {item?.started && !sale && (
+                  {item?.started && x.available && (
                     <progress
                       aria-label="Avance"
                       value={percent(item)}
@@ -284,21 +298,23 @@ export function Shop({ library }: { library: boolean }) {
                             <span className="tag red-tag">{pill(price)}</span>
                           </div>
                         )}
-                        <Money value={price.total} />
+                        <Money value={price.total} />{" "}
+                        <small className="font-mono">CLP</small>
                       </div>
                     )}
-                    {sale ? (
+                    {x.available && (
+                      <Button className="primary" onClick={() => view(x)}>
+                        {item?.started ? "Abrir caso" : "Ver expediente"}
+                        <ArrowRight size={17} />
+                      </Button>
+                    )}
+                    {sale && (
                       <Button
-                        className="primary"
+                        className={x.available ? "" : "primary"}
                         onClick={() => buy({ c: x, kind })}
                       >
                         {kind === "kit" && <Package size={17} />}
                         {kind === "kit" ? "Pedir sobre" : "Comprar acceso"}
-                      </Button>
-                    ) : (
-                      <Button className="primary" onClick={() => view(x)}>
-                        {item?.started ? "Abrir caso" : "Ver expediente"}
-                        <ArrowRight size={17} />
                       </Button>
                     )}
                   </div>

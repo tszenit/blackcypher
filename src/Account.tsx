@@ -310,11 +310,11 @@ export function Backup() {
       <div className="card flex gap-4 items-center opacity-70">
         <LockKeyhole />
         <div>
-          Evidencias Secretas y Pistas<p>Bloqueado hasta avanzar en la app</p>
+          Evidencias secretas y pistas<p>Bloqueado hasta avanzar en la app</p>
         </div>
       </div>
       <Button className="primary" onClick={enter}>
-        Entrar al Caso
+        Entrar al caso
       </Button>
       {doc && (
         <Modal title="Vista previa A4" close={() => set(-1)}>

@@ -619,12 +619,8 @@ progress::-webkit-progress-value {
   aside [aria-current] svg {
     color: #231909;
   }
-  nav,
-  .focus aside {
+  nav {
     display: none;
-  }
-  .shell.focus {
-    --rail: 0px;
   }
   .workspace {
     margin-left: var(--rail);
@@ -735,11 +731,8 @@ button {
     inset-inline: max(4%, calc(50% - 260px));
   }
 }
-/* Pantallas táctiles: sin controles de ventana y sin zoom automático de iPadOS al escribir. */
+/* Pantallas táctiles: sin zoom automático de iPadOS al escribir. */
 @media (pointer: coarse) {
-  header .window {
-    display: none;
-  }
   input,
   textarea,
   select {

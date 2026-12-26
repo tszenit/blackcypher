@@ -51,9 +51,9 @@ function Board({
   const { c, go, r, patch, find } = useCase();
   const [room, pick] = useState<NonNullable<CaseSchema["rooms"]>[number]>();
   const links = [
-    { icon: AudioLines, t: "Audios del Caso", page: "Audios" },
-    { icon: FolderClosed, t: "Archivos Desbloqueados", page: "Evidencias" },
-    { icon: MonitorSmartphone, t: "Conexión Remota", page: "Terminal" },
+    { icon: AudioLines, t: "Audios del caso", page: "Audios" },
+    { icon: FolderClosed, t: "Archivos abiertos", page: "Evidencias" },
+    { icon: MonitorSmartphone, t: "Conexión remota", page: "Terminal" },
   ] as const;
   const available = sectionsOf(c).map(pageOf);
   return (
@@ -61,7 +61,7 @@ function Board({
       <div className="stack">
         {search}
         <Panel style="plan-panel grow">
-          <h2 className="accent">Plano Interactivo</h2>
+          <h2 className="accent">Plano del lugar</h2>
           <div className="plan">
             <svg
               viewBox="0 0 620 408"
@@ -124,23 +124,23 @@ function Board({
       </div>
       <div className="stack">
         <Panel>
-          <h2>Progreso del Caso</h2>
+          <h2>Cuánto llevas</h2>
           <div className="row accent">
             <progress className="flex-1" value={percent(r)} max={100} />
             {percent(r)}%
           </div>
         </Panel>
         <Panel style="grow">
-          <h2>Notas del Caso</h2>
+          <h2>Mis notas</h2>
           <textarea
-            aria-label="Notas del Caso"
+            aria-label="Mis notas"
             value={r.notes}
             onChange={(e) => patch({ notes: e.target.value })}
           />
         </Panel>
         {c.category === "Cooperativo" && <Team />}
         <Button className="primary" onClick={onVerdict}>
-          Enviar Veredicto
+          Dar mi veredicto
         </Button>
       </div>
       {room && (
@@ -165,6 +165,8 @@ function Board({
   );
 }
 const states = ["En Revisión", "Coartada Rota", "Descartado"];
+// Las partidas guardan estos nombres: solo cambia cómo se muestran.
+const plain = (s: string) => s[0] + s.slice(1).toLowerCase();
 function Suspects({ compact = false }) {
   const { c, r, patch, find } = useCase();
   const [person, set] = useState<CaseSchema["suspects"][number]>();
@@ -185,7 +187,7 @@ function Suspects({ compact = false }) {
               </span>
               {a.name}
               <small className={"badge state" + states.indexOf(status)}>
-                {status}
+                {plain(status)}
               </small>
             </Button>
           );
@@ -208,7 +210,7 @@ function Suspects({ compact = false }) {
                   set(undefined);
                 }}
               >
-                {t}
+                {plain(t)}
               </Button>
             ))}
           </div>
@@ -226,7 +228,7 @@ function Evidence({ docs }: { docs: Doc[] }) {
   return (
     <div className="evidence">
       <Panel>
-        <h2 className="accent">Documentos Indexados</h2>
+        <h2 className="accent">Papeles del caso</h2>
         <div className="stack gap-3">
           {!doc && <p>Sin coincidencias.</p>}
           {docs.map((d) => (
@@ -249,7 +251,7 @@ function Evidence({ docs }: { docs: Doc[] }) {
       </Panel>
       <Panel>
         <div className="row flex-wrap">
-          <h2>Visor de Evidencia</h2>
+          <h2>Sobre la mesa</h2>
           <div className="flex gap-2">
             <Button
               className="p-2"
@@ -278,7 +280,7 @@ function Evidence({ docs }: { docs: Doc[] }) {
                   find("quote");
                 }}
               >
-                {r.notes.includes(quote) ? "Guardada" : "Destacar Pista"}
+                {r.notes.includes(quote) ? "Guardada" : "Guardar cita"}
               </Button>
             )}
           </div>
@@ -351,7 +353,7 @@ export function Investigation({ page }: { page: Page }) {
         autoFocus={!!query}
         value={query}
         type="search"
-        placeholder="Ingresar código o buscar pista..."
+        placeholder="Busca una pista o escribe una palabra clave"
         onChange={(e) => search(e.target.value)}
       />
     </div>
@@ -365,7 +367,7 @@ export function Investigation({ page }: { page: Page }) {
     >
       <div className="lg:hidden stack">
         <div className="row">
-          <h1>Gestión del Caso</h1>
+          <h1>Tu investigación</h1>
           <span className="badge gold">{percent(r)}%</span>
         </div>
         <div className="tabs">
@@ -404,7 +406,7 @@ export function Investigation({ page }: { page: Page }) {
       )}
       {!sections.some((s) => s.kind === "Tablero") && (
         <Button className="primary" onClick={() => send(true)}>
-          Enviar Veredicto
+          Dar mi veredicto
         </Button>
       )}
       {flash && (
@@ -412,7 +414,7 @@ export function Investigation({ page }: { page: Page }) {
           {!reduce && <GlitchOverlay text="ACCESO LIBERADO" />}
           {user.alerts && (
             <div role="status" className="toast card active">
-              Terminal y evidencias secretas desbloqueadas
+              Bien visto. Se abrieron la terminal y las evidencias secretas
             </div>
           )}
         </>

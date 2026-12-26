@@ -28,23 +28,23 @@ async function play(size, name) {
   assert.equal(await button(page, "Administración").count(), 0);
   await nav(page, size, "Catálogo");
   await button(page, "Ver expediente").click();
-  await button(page, "Entrar al Caso").click();
+  await button(page, "Entrar al caso").click();
   // Plano y palabra de acceso
   await button(page, "Oficina").click();
   await page.getByText("Acceso remoto · FARO").waitFor();
   await button(page, "Anotar pista").click();
-  assert.match(await page.getByLabel("Notas del Caso").inputValue(), /FARO/);
+  assert.match(await page.getByLabel("Mis notas").inputValue(), /FARO/);
   await page.screenshot({ path: `test-results/tablero-${size}.png` });
   await page.getByLabel("Buscar pista").fill("faro");
   await page
-    .getByText("Terminal y evidencias secretas desbloqueadas")
+    .getByText("Bien visto. Se abrieron la terminal y las evidencias secretas")
     .waitFor();
   // Cinta en reversa hasta el final
   await button(page, "Audios").first().click();
   await page.getByLabel("Velocidad").selectOption("1.25");
   await button(page, "Reversa -1x").click();
   await button(page, "Reproducir").click();
-  await page.getByText("Transcripción Completada").waitFor({ timeout: 15000 });
+  await page.getByText("Transcripción completa").waitFor({ timeout: 15000 });
   await page.getByText("Clave de escritorio · 427").waitFor();
   await page.screenshot({ path: `test-results/audio-${size}.png` });
   // PIN incorrecto y correcto
@@ -52,7 +52,7 @@ async function play(size, name) {
   for (const pin of ["111", "427"]) {
     for (let i = 0; i < 3; i++)
       await page.getByLabel("Dígito " + (i + 1)).fill(pin[i]);
-    await button(page, "Desbloquear Escritorio").click();
+    await button(page, "Desbloquear escritorio").click();
     if (pin === "111")
       await page
         .getByText("Código incorrecto · 2 intentos restantes")
@@ -63,7 +63,7 @@ async function play(size, name) {
   await button(page, "Cerrar").click();
   // Final incorrecto, trampa y verdadero
   await button(page, "Tablero").first().click();
-  await button(page, "Enviar Veredicto").click();
+  await button(page, "Dar mi veredicto").click();
   const verdict = async (person, code) => {
     await page.locator("select[name=person]").selectOption(person);
     await page.getByLabel("Código final").fill(code);
@@ -74,10 +74,10 @@ async function play(size, name) {
   await verdict("Marta Soto", "1190");
   await page.getByText("La copia era falsa.").waitFor();
   await button(page, "Seguir investigando").click();
-  await button(page, "Enviar Veredicto").click();
+  await button(page, "Dar mi veredicto").click();
   await verdict("Iván Rojas", "7314");
   await page.getByText("Iván alteró el acta.").waitFor();
-  await button(page, "Volver a Mis Casos").click();
+  await button(page, "Volver a mis casos").click();
   await page.getByText("RESUELTO").waitFor();
   // El avance persiste
   await page.reload();

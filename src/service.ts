@@ -21,7 +21,14 @@ export type Config = {
   mail: boolean;
   webpay: string;
   version: string;
-  promo: { name: string; type: string; value: number; ends: number } | null;
+  promo: {
+    name: string;
+    type: string;
+    value: number;
+    ends: number;
+    kind: string;
+    some: boolean;
+  } | null;
 };
 export const useConfig = create<{ config?: Config }>(() => ({}));
 // Google no permite su ingreso dentro de una app: allí se oculta el botón.

@@ -25,7 +25,7 @@ function Desktop({ back }: { back: () => void }) {
   return (
     <div className="card stack remote">
       <div className="row flex-wrap">
-        <h2>Escritorio Remoto</h2>
+        <h2>Escritorio remoto</h2>
         <Button onClick={back}>Volver a cámaras</Button>
       </div>
       <div className="wallpaper">
@@ -102,7 +102,7 @@ export function Terminal() {
         }}
       >
         <LockKeyhole size={44} className="accent mx-auto" />
-        <h2>Conexión Remota</h2>
+        <h2>Conexión remota</h2>
         <p>Busca la palabra de acceso en las pistas del tablero.</p>
         <label>
           Palabra clave
@@ -121,7 +121,7 @@ export function Terminal() {
     <div className="split">
       <div className="stack">
         <div className="card row">
-          <h2>Conexión Remota</h2>
+          <h2>Conexión remota</h2>
           <span className="badge gold">CONECTADO</span>
         </div>
         <div className="feeds grow">
@@ -160,7 +160,7 @@ export function Terminal() {
       </div>
       <section className="card stack danger justify-center text-center">
         <LockKeyhole className="accent mx-auto" size={46} />
-        <h2>Acceso al Escritorio</h2>
+        <h2>Acceso al escritorio</h2>
         {!c.pin || r.found.includes("desktop") ? (
           <Button
             className="primary"
@@ -169,13 +169,13 @@ export function Terminal() {
               open(true);
             }}
           >
-            Abrir Escritorio
+            Abrir escritorio
           </Button>
         ) : (
           <>
             <p>Ingresar PIN de {c.pin.length} dígitos</p>
             <Code
-              action="Desbloquear Escritorio"
+              action="Desbloquear escritorio"
               answer={c.pin}
               lock={r.pin}
               record={(pin) => patch({ pin })}
@@ -202,7 +202,11 @@ export function Verdict({ close }: { close: () => void }) {
   return (
     <Modal
       title={
-        won ? "Final Verdadero" : trap ? "Final Trampa" : "Enviar Veredicto"
+        won
+          ? "Resolviste el caso"
+          : trap
+            ? "Caíste en la trampa"
+            : "Dar mi veredicto"
       }
       close={close}
     >
@@ -219,7 +223,7 @@ export function Verdict({ close }: { close: () => void }) {
             className="primary"
             onClick={() => (won ? go("Mis Casos") : close())}
           >
-            {won ? "Volver a Mis Casos" : "Seguir investigando"}
+            {won ? "Volver a mis casos" : "Seguir investigando"}
           </Button>
         </div>
       ) : (

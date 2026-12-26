@@ -18,6 +18,8 @@ export type CaseSchema = {
   title: string;
   summary: string;
   category: string;
+  level?: string;
+  hours?: string;
   cover: string;
   price: number;
   kitPrice?: number;

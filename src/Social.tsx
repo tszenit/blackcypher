@@ -103,7 +103,7 @@ export function Friends() {
   return (
     <div className="stack">
       <div>
-        <div className="kicker">Red de investigadores</div>
+        <div className="kicker">Tu equipo</div>
         <h1>Amigos</h1>
       </div>
       <div className="duo">

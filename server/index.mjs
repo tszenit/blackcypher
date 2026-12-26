@@ -16,7 +16,15 @@ import {
   campaign,
   amount,
 } from "./schema.mjs";
-import { TERMS, priceOf, webpay, mailer, google, sign } from "./commerce.mjs";
+import {
+  TERMS,
+  inForce,
+  priceOf,
+  webpay,
+  mailer,
+  google,
+  sign,
+} from "./commerce.mjs";
 
 const root = resolve(process.env.DATA_DIR || "private");
 mkdirSync(root, { recursive: true, mode: 0o700 });
@@ -324,7 +332,7 @@ function catalogFor(uid) {
   const owned = new Set(
     all("SELECT caseid FROM access WHERE uid=?", uid).map((x) => x.caseid),
   );
-  const list = promos();
+  const list = inForce(promos(), Date.now());
   return all("SELECT * FROM cases ORDER BY id")
     .filter((row) => row.published || owned.has(row.id))
     .map((row) => {
@@ -341,6 +349,8 @@ function catalogFor(uid) {
         title: c.title,
         summary: c.summary,
         category: c.category,
+        level: c.level,
+        hours: c.hours,
         cover: c.cover,
         price: c.price ?? 0,
         kitPrice: row.published ? (c.kitPrice ?? 0) : 0,
@@ -536,6 +546,7 @@ async function panelMail(b) {
 const panelData = () => ({
   settings: configuration(),
   promos: promos(),
+  shown: inForce(promos(), Date.now()).find((p) => !p.coupon)?.id,
   orders: all(
     "SELECT o.*,u.name,(SELECT code FROM codes WHERE orderid=o.id) AS code FROM orders o LEFT JOIN users u ON u.id=o.uid ORDER BY o.created DESC LIMIT 500",
   ).map(({ token, ...o }) => ({
@@ -576,28 +587,32 @@ async function api(action, req, res, b, ip) {
   if (action === "config") {
     const now = Date.now(),
       { business, rut, address, contact, shipping, banner } = configuration();
-    const live = promos().filter(
-      (p) => p.active && p.starts <= now && now < p.ends && !p.coupon,
-    );
-    const top = live.find((p) => p.theme) ?? live[0];
+    const top = inForce(promos(), now).find((p) => !p.coupon);
     return {
       // Cambia cuando el panel publica algo: así la app sabe cuándo volver a pedir el catálogo.
       version: encode(
         JSON.stringify([
-          live,
+          top,
           all("SELECT id,published,revision FROM cases ORDER BY id"),
         ]),
       ).slice(0, 12),
       promo: top
-        ? { name: top.name, type: top.type, value: top.value, ends: top.ends }
+        ? {
+            name: top.name,
+            type: top.type,
+            value: top.value,
+            ends: top.ends,
+            kind: top.kind,
+            some: top.cases.length > 0,
+          }
         : null,
       business,
       rut,
       address,
       contact,
       shipping,
-      theme: live.find((p) => p.theme)?.theme ?? "",
-      banner: live.find((p) => p.banner)?.banner ?? banner,
+      theme: top?.theme ?? "",
+      banner: top?.banner || banner,
       google: google.ready,
       mail: mailer.ready,
       webpay: bank.mode,
@@ -841,7 +856,7 @@ async function api(action, req, res, b, ip) {
     const quote = priceOf(
       c,
       kit ? "kit" : "digital",
-      promos(),
+      inForce(promos(), Date.now()),
       Date.now(),
       String(b.coupon ?? ""),
     );

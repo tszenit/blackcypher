@@ -20,6 +20,7 @@
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^6.0.0",
+    "@fontsource/caveat": "^6.0.0",
     "@noble/hashes": "^2.5.1",
     "framer-motion": "^12.43.0",
     "lucide-react": "^0.468.0",

@@ -74,6 +74,8 @@ function create(e: FormEvent<HTMLFormElement>): CaseSchema {
     id: get("id"),
     title,
     category: get("category"),
+    level: get("level") || undefined,
+    hours: get("hours") || undefined,
     cover: get("cover"),
     price: Number(get("price")),
     kitPrice: Number(get("kitPrice")),
@@ -283,6 +285,19 @@ export function Admin() {
                 <label>
                   Título
                   <input name="title" maxLength={90} required />
+                </label>
+                <label>
+                  Dificultad · opcional
+                  <select name="level">
+                    <option value="">Sin indicar</option>
+                    {["Inicial", "Medio", "Alto", "Experto"].map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Duración · opcional
+                  <input name="hours" maxLength={20} placeholder="2–3 hrs" />
                 </label>
                 <label>
                   Tipo de caso

@@ -56,7 +56,8 @@ export function BlackCypherLogo({ size = 40, draw = false }) {
         <motion.path
           key={i}
           d={d}
-          stroke={i === 2 ? "#b32631" : undefined}
+          fill={["#0a0a0b", undefined, "#b01c27", "#0a0a0b"][i]}
+          stroke={i === 2 ? "#d9303d" : undefined}
           initial={draw ? { pathLength: 0 } : false}
           animate={{ pathLength: 1 }}
           transition={{ duration: 0.9 }}
@@ -124,7 +125,7 @@ export function AppSplashScreen({ done }: { done: () => void }) {
             animate={{ scaleX: 1 }}
             transition={{ delay: 0.9, duration: 1 }}
           />
-          <small className="font-mono">INICIANDO ENTORNO ENCRIPTADO...</small>
+          <small className="font-mono">Abriendo el archivo…</small>
         </motion.div>
       </motion.div>
       <Button className="link absolute bottom-8" onClick={done}>
