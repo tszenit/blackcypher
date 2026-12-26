@@ -354,6 +354,16 @@ function simulate(samples, priceOf) {
       return rows.map((r) => ({ ...r }));
     },
   };
+  // Los visores restringidos bloquean el envío de formularios: el clic lo reemplaza.
+  document.addEventListener("click", (e) => {
+    const send = e.target.closest?.('button[type="submit"]');
+    if (e.defaultPrevented || !send?.form) return;
+    e.preventDefault();
+    if (send.form.noValidate || send.form.reportValidity())
+      send.form.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+  });
   const real = window.fetch.bind(window);
   window.fetch = async (url, options) => {
     if (!String(url).startsWith("/api/")) return real(url, options);
