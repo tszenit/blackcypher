@@ -4,7 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export const sizes = { movil: [390, 844], escritorio: [1440, 900] };
+export const sizes = {
+  movil: [390, 844],
+  tablet: [820, 1180],
+  escritorio: [1440, 900],
+};
 mkdirSync("test-results", { recursive: true });
 
 export async function browser() {

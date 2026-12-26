@@ -99,7 +99,7 @@ export function Shell() {
         <span className="hidden lg:block">
           {r && playing ? label(c) : page}
         </span>
-        <div className="hidden lg:flex">
+        <div className="window hidden lg:flex">
           <Button aria-label="Minimizar" onClick={() => minimize(true)}>
             <Minus />
           </Button>

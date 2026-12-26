@@ -20,7 +20,7 @@ async function local(size) {
   assert.equal(await button(page, "Administración").count(), 0);
   await page.reload();
   await page.getByText("Hola, Elisa.").waitFor();
-  await button(page, size === "movil" ? "Perfil" : "Mi Cuenta")
+  await button(page, size !== "escritorio" ? "Perfil" : "Mi Cuenta")
     .first()
     .click();
   await button(page, "Cerrar sesión").click();

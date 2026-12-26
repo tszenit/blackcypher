@@ -79,7 +79,7 @@
   flex-direction: column;
   padding: 0;
   gap: 2px;
-  font-size: clamp(9px, 1vw, 15px);
+  font-size: clamp(11px, 1.5vw, 15px);
   font-weight: 480;
   color: #fff;
   background: none;
@@ -90,7 +90,7 @@
   fill: #ed5050;
   color: #ed5050;
   filter: drop-shadow(0 0 6px #f33a);
-  width: clamp(16px, 2vw, 28px);
+  width: clamp(20px, 2.6vw, 28px);
   height: auto;
 }
 .pin svg.visited {
@@ -204,7 +204,7 @@
     font-size: clamp(16px, 1.3vw, 21px);
   }
 }
-@media (min-width: 1024px) and (max-width: 1240px) {
+@media (min-width: 700px) and (max-width: 1240px) {
   .evidence {
     grid-template-columns: 1fr 1.5fr;
   }
@@ -382,5 +382,44 @@ input[type="range"] {
   }
   .feeds {
     gap: 10px;
+  }
+}
+@media (min-width: 700px) {
+  .people:not(.small) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .shortcuts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (min-width: 700px) and (max-width: 1023px) {
+  .board > .stack + .stack {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    align-content: start;
+  }
+  .board > .stack + .stack > * {
+    grid-column: 1;
+  }
+  .board > .stack + .stack > :nth-child(2) {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .shortcuts button {
+    flex-direction: column;
+    text-align: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 8px;
+  }
+}
+/* iPad Pro vertical: el contenido define la altura para no estirar cámaras ni plano. */
+@media (min-width: 1024px) and (orientation: portrait) {
+  .board,
+  .evidence,
+  .split {
+    min-height: 0;
   }
 }

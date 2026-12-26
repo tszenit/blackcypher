@@ -18,7 +18,7 @@ const stop = await serve(port, data.dir);
 const b = await browser();
 const step = (text) => console.log("  ✓ " + text);
 const nav = (page, size, name) =>
-  button(page, size === "movil" && name === "Mi Cuenta" ? "Perfil" : name)
+  button(page, size !== "escritorio" && name === "Mi Cuenta" ? "Perfil" : name)
     .first()
     .click();
 
@@ -160,11 +160,13 @@ try {
     assert.ok(!(secret in published), secret + " no sale en el catálogo");
   step("Borrador privado y publicación sin respuestas");
 
-  const [phone, desk] = await Promise.all([
+  const [phone, desk, tablet] = await Promise.all([
     play("movil", "Luz"),
     play("escritorio", "Max"),
+    play("tablet", "Sol"),
   ]);
-  step("Investigación completa en móvil y escritorio");
+  await tablet.close();
+  step("Investigación completa en móvil, tablet y escritorio");
 
   // Amistad con consentimiento y libreta compartida
   await nav(phone, "movil", "Amigos");

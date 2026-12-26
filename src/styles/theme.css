@@ -3,6 +3,14 @@
 @tailwind utilities;
 :root {
   --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-bottom: var(
+    --safe-area-inset-bottom,
+    env(safe-area-inset-bottom, 0px)
+  );
+  --safe-side: max(
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
   color-scheme: dark;
   --metal: linear-gradient(135deg, #e5c887 0%, #c69f59 50%, #9e7b3b 100%);
   --edge: 1px solid rgba(212, 175, 106, 0.22);
@@ -349,7 +357,7 @@ header {
   inset: 0 0 auto;
   height: calc(76px + var(--safe-top));
   border-bottom: var(--edge);
-  padding: var(--safe-top) 16px 0;
+  padding: var(--safe-top) calc(16px + var(--safe-side)) 0;
   align-items: center;
   justify-content: space-between;
 }
@@ -375,12 +383,13 @@ aside {
   display: none;
 }
 .workspace {
-  padding: calc(96px + var(--safe-top)) 18px 116px;
+  padding: calc(96px + var(--safe-top)) calc(18px + var(--safe-side))
+    calc(116px + var(--safe-bottom));
   max-width: 850px;
   margin: auto;
 }
 nav {
-  inset: auto 4% max(14px, env(safe-area-inset-bottom));
+  inset: auto 4% max(14px, var(--safe-bottom));
   padding: 5px;
   border: var(--edge);
   border-radius: 999px;
@@ -555,7 +564,7 @@ progress::-webkit-progress-value {
 }
 @media (min-width: 1024px) {
   .shell {
-    --rail: clamp(190px, 16.65vw, 260px);
+    --rail: clamp(208px, 16.65vw, 260px);
     --bar: calc(64px + var(--safe-top));
   }
   header {
@@ -696,3 +705,27 @@ progress::-webkit-progress-value {
   }
 }
 @tailwind variants;
+
+button {
+  min-width: 44px;
+}
+@media (min-width: 700px) and (max-width: 1023px) {
+  .workspace {
+    max-width: 1000px;
+    padding-inline: calc(28px + var(--safe-side));
+  }
+  nav {
+    inset-inline: max(4%, calc(50% - 260px));
+  }
+}
+/* Pantallas táctiles: sin controles de ventana y sin zoom automático de iPadOS al escribir. */
+@media (pointer: coarse) {
+  header .window {
+    display: none;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
