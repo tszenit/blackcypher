@@ -208,7 +208,7 @@ export function Verdict({ close }: { close: () => void }) {
     >
       {won || trap ? (
         <div className="stack">
-          {trap && !reduce && <GlitchOverlay />}
+          {trap && !reduce && <GlitchOverlay text="EVIDENCIA FALSA" />}
           {won ? (
             <ShieldCheck size={54} className="accent" />
           ) : (

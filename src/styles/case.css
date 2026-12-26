@@ -152,14 +152,8 @@
 .glitch {
   position: fixed;
   inset: 0;
-  background: repeating-linear-gradient(
-    #d9a74755 0 3px,
-    transparent 3px 22px,
-    #f0242466 24px 30px,
-    transparent 30px 52px
-  );
-  -webkit-backdrop-filter: contrast(2);
-  backdrop-filter: contrast(2);
+  background:
+    repeating-linear-gradient(transparent 0 6px, #c81e2b2e 6px 8px), #000000eb;
   z-index: 100;
   pointer-events: none;
 }
@@ -229,7 +223,7 @@
   display: grid;
   gap: var(--gap);
 }
-canvas {
+canvas:not(.particles) {
   width: 100%;
   height: clamp(135px, 21vh, 250px);
   border: var(--edge);

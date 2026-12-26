@@ -6,7 +6,7 @@ Este repositorio contiene una aplicación en marcha. Continúa sobre el código 
 
 - Beta 1.1 con la corrección del registro del HTML incluida. El catálogo empieza vacío con «Próximamente». Solo el propietario crea, importa, publica o retira expedientes. Desde diciembre de 2026 el dueño pidió tienda: cada caso puede ser gratis, venderse como acceso digital o como sobre físico con código.
 - La idea original combinaba sobres físicos, una tienda y pagos en CLP. Los primeros hitos, las referencias históricas y algunas reglas antiguas describen esa etapa. El dueño pidió retirar casos de ejemplo y accesos ficticios. No reactives códigos de prueba, compras simuladas ni historias de muestra en el catálogo. Usa casos efímeros en pruebas.
-- Quiere una experiencia inmersiva y profesional. Conserva la marca hexagonal, los tonos carbón, oro y carmesí, Inter y JetBrains Mono locales, paneles cálidos y movimiento reducido. Mantén la navegación móvil y la barra lateral desde 1024 px. Las capturas generadas por las pruebas sirven para comparar.
+- Quiere una experiencia inmersiva y profesional. Conserva la estética Noir Corporativo (src/Hero.tsx y el final de styles/studio.css), la marca hexagonal, los tonos carbón, oro y carmesí, Plus Jakarta Sans y JetBrains Mono locales, paneles cálidos y movimiento reducido. Mantén la navegación móvil y la barra lateral desde 1024 px. Las capturas generadas por las pruebas sirven para comparar.
 - El destino propuesto es blackcypher.cl para descargas y app.blackcypher.cl para el juego. El dueño dejó la subida para después. Espera su autorización para publicar, enviar cambios a GitHub o tocar producción. No hay un servidor público configurado en esta entrega.
 
 ## Puesta en marcha
@@ -16,7 +16,7 @@ Trabaja en la carpeta que contiene este archivo y package.json. Usa Node.js 24 y
 - Para el producto completo ejecuta `npm run build` si falta dist y después `npm start`. Abre http://127.0.0.1:3180 exactamente. El servidor sirve dist e inyecta la marca de modo conectado. Vuelve a compilar y reinicia el servidor si modificas la aplicación.
 - Para trabajar en la interfaz local usa `npm run dev`. El HTML autónomo se genera con `npm run portable` en dist/Black-Cypher.html. Los empaquetadores nativos locales leen ese archivo. Vite vacía dist al compilar. Guarda los entregables fuera antes de reconstruir.
 - La cuenta conectada se registra desde la web. La asignación del único propietario es manual mediante `npm run owner` en otra terminal con la misma base. El dueño debe verificar su nombre y correo antes de confirmar. Se revocan sus sesiones y debe ingresar de nuevo. Nunca otorgues privilegios al primer registro ni confíes en datos del cliente para autorizarlos.
-- El HTML, el APK y el instalador local de Windows mantienen cuentas separadas en cada almacenamiento. No reciben el catálogo remoto. La vista previa puede bloquear formularios o almacenamiento. Conserva el manejo del clic y Enter y el aviso de modo temporal.
+- El HTML, el APK y el instalador local de Windows mantienen cuentas separadas en cada almacenamiento. No reciben el catálogo remoto. Con BC_URL las apps nativas abren el servidor y reciben los cambios del panel sin actualizarse. La vista previa puede bloquear formularios o almacenamiento. Conserva el manejo del clic y Enter y el aviso de modo temporal.
 - Los comandos para Docker y las compilaciones nativas están en DESPLIEGUE.md y native/README.md. Las rutas de Bash se pueden usar desde Linux o WSL con las herramientas correspondientes.
 
 ## Mapa técnico

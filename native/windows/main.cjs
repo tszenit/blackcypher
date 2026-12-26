@@ -1,7 +1,14 @@
 const { app, BrowserWindow, dialog, shell } = require("electron");
 const { join } = require("node:path");
 
-const page = join(__dirname, "..", "www", "index.html");
+const www = (name) => join(__dirname, "..", "www", name);
+const { url } = require(www("server.json"));
+// La edición conectada solo navega por su servidor y por las páginas de pago.
+const allowed = [
+  url,
+  "https://webpay3g.transbank.cl",
+  "https://webpay3gint.transbank.cl",
+];
 
 function start() {
   const window = new BrowserWindow({
@@ -19,14 +26,19 @@ function start() {
     },
   });
   window.once("ready-to-show", () => window.show());
-  // La aplicación es local. Los enlaces HTTPS se abren en el navegador.
+  window.webContents.userAgent += " BlackCypherApp";
+  // Los enlaces HTTPS se abren en el navegador.
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) void shell.openExternal(url);
     return { action: "deny" };
   });
-  window.webContents.on("will-navigate", (event) => event.preventDefault());
+  window.webContents.on("will-navigate", (event, to) => {
+    if (!url || !allowed.includes(new URL(to).origin)) event.preventDefault();
+  });
   // Un fallo al abrir debe verse en pantalla, nunca cerrarse en silencio.
-  window.loadFile(page).catch((error) => {
+  const local = () => window.loadFile(www(url ? "error.html" : "index.html"));
+  const load = url ? window.loadURL(url).catch(local) : local();
+  load.catch((error) => {
     dialog.showErrorBox("Black Cypher no pudo abrir", String(error.message));
     app.quit();
   });

@@ -34,3 +34,11 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Con el ambiente de integración real de Transbank se comprobó crear y consultar una transacción. Después respondió 403 desde la nube: falta abrir la página de pago y confirmar una compra con tarjeta de prueba desde otro equipo.
 - Sin verificar: Google y Resend reales, un cobro real y los textos legales, que necesitan revisión de un abogado.
 - Pendiente para tiendas de aplicaciones: servidor público, compras integradas de Apple para contenido digital, versión conectada de iOS y Android, y compilación en Mac.
+
+## Hito 16 · Noir Corporativo y cambios en vivo (26-12-2026)
+
+- Estética del showcase del dueño: Plus Jakarta Sans, borde cónico, partículas, cuenta regresiva real, sobres con lacre, selector de formato, inclinación 3D, sello y falla cromática. Se conservó el logo que coincide con el sobre físico.
+- Siete temporadas. El panel elige una en Promociones y la app abierta la recibe en un minuto o al volver a primer plano, sin actualizar la app.
+- /panel abre Administración para el propietario.
+- native/ admite BC_URL para crear apps conectadas al servidor. Compilar con esa variable y probar pago e ingreso en teléfonos queda pendiente hasta tener el servidor público.
+- node tests/recorrido.mjs genera también Black-Cypher-panel.html.

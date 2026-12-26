@@ -16,3 +16,13 @@ Primero, en la raíz: `npm ci && npm run portable`. Después, en esta carpeta: `
 - El `.exe` no está firmado. Windows SmartScreen puede mostrar un aviso la primera vez.
 - «Imprimir / Guardar PDF» usa `window.print()`, que no está disponible en la vista web de Android y necesita una integración nativa. No afecta al modo local, que no contiene expedientes.
 - Las claves de firma quedan fuera del repositorio.
+
+## Edición conectada
+
+Con el servidor público en línea, compila las apps apuntando a él. Los precios, casos y promociones cambian desde el panel sin publicar otra versión.
+
+```sh
+BC_URL=https://app.blackcypher.cl npm run android
+```
+
+Sirve igual para `windows` e `ios`. Google bloquea su ingreso dentro de una app, por eso allí se oculta ese botón. Prueba el retorno de Webpay en un equipo real antes de distribuir.

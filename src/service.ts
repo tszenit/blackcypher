@@ -1,3 +1,4 @@
+import { create } from "zustand";
 export const online = !!document.querySelector('meta[name="bc-service"]');
 export type Profile = {
   id: string;
@@ -19,7 +20,12 @@ export type Config = {
   google: boolean;
   mail: boolean;
   webpay: string;
+  version: string;
+  promo: { name: string; type: string; value: number; ends: number } | null;
 };
+export const useConfig = create<{ config?: Config }>(() => ({}));
+// Google no permite su ingreso dentro de una app: allí se oculta el botón.
+export const inApp = /BlackCypherApp/.test(navigator.userAgent);
 export const pesos = (n: number) => "$" + n.toLocaleString("es-CL");
 let config: Promise<Config> | undefined;
 export function getConfig(fresh = false) {
@@ -28,7 +34,7 @@ export function getConfig(fresh = false) {
     config.then(
       (c) => {
         document.documentElement.dataset.season = c.theme;
-        window.dispatchEvent(new CustomEvent("banner", { detail: c.banner }));
+        useConfig.setState({ config: c });
       },
       () => (config = undefined),
     );

@@ -426,11 +426,14 @@ try {
       await button(page, "Catálogo").first().click();
       await page.screenshot({ path: `test-results/tienda-${size}.png` });
       const item = page.locator(".product", { hasText: "Caso P1" });
-      await item.getByRole("button", { name: /Sobre físico/ }).click();
+      await button(page, "Sobre físico + app").click();
+      await page.screenshot({ path: `test-results/formato-${size}.png` });
+      await button(page, "Pedir sobre").click();
       await page.getByText("$19.000").waitFor();
       await page.screenshot({ path: `test-results/sobre-${size}.png` });
       await fits();
       await button(page, "Cerrar").click();
+      await button(page, "Solo digital").click();
       await item.getByRole("button", { name: /Comprar acceso/ }).click();
       await page.getByText("$8.000").last().waitFor();
       await button(page, "Pagar con Webpay").click();
@@ -457,9 +460,39 @@ try {
       await page.context().close();
     }),
   );
+  // Un cambio del panel llega a la app abierta sin recargarla ni actualizarla
+  const phone = await open(b, "movil", url);
+  await phone.getByLabel("Nombre o alias").fill("Eva");
+  await phone.getByLabel("Correo electrónico").fill("eva@example.org");
+  await phone.getByLabel("Contraseña", { exact: true }).fill(password);
+  await phone
+    .getByLabel("Repite tu contraseña", { exact: true })
+    .fill(password);
+  await phone.getByLabel(/Tengo 14 años/).check();
+  await button(phone, "Crear mi cuenta").click();
+  await button(phone, "Catálogo").first().click();
+  await phone.getByText("$8.000").waitFor();
+  await panel("promo", {
+    data: { ...promo, name: "Cyber", value: 50, theme: "cyber", banner: "Hoy" },
+  });
+  await phone.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await phone.getByText("$5.000").waitFor();
+  await phone.getByText("50% OFF").waitFor();
+  assert.equal(
+    await phone.evaluate(() => document.documentElement.dataset.season),
+    "cyber",
+  );
+  await phone.screenshot({ path: "test-results/temporada-movil.png" });
+  await phone.goto(url + "/panel");
+  await phone.getByRole("heading", { name: "Mis casos" }).waitFor();
+  assert.equal(await button(phone, "Administración").count(), 0);
+  await phone.context().close();
+  step("Cambios del panel en vivo");
   step("Compra y caso con secciones propias en los tres tamaños");
   for (const size of ["movil", "tablet", "escritorio"]) {
-    const page = await open(b, size, url);
+    const page = await open(b, size, url + "/panel");
     await button(page, "Inicia sesión")
       .or(button(page, "Iniciar sesión"))
       .first()
@@ -467,10 +500,6 @@ try {
     await page.getByLabel("Correo electrónico").fill(boss.email);
     await page.getByLabel("Contraseña", { exact: true }).fill(password);
     await button(page, "Entrar a Black Cypher").click();
-    await page.getByRole("heading", { name: "Mis casos" }).waitFor();
-    if (!(await button(page, "Administración").count()))
-      await button(page, "Perfil").click();
-    await button(page, "Administración").first().click();
     await page.getByText("Para abrir la tienda").waitFor();
     for (const tab of [
       "Resumen",

@@ -10,6 +10,7 @@ import { BlackCypherLogo, Button, Password, spring } from "./ui/base";
 import { authenticate, connect, temporary } from "./store";
 import {
   getConfig,
+  inApp,
   message,
   online,
   request,
@@ -312,7 +313,7 @@ export function AuthScreen() {
                     : "Entrar a Black Cypher"}
                 <ArrowRight size={18} />
               </Button>
-              {config?.google && (
+              {config?.google && !inApp && (
                 <>
                   <div className="divider">o</div>
                   <Button onClick={() => location.assign("/google")}>

@@ -207,7 +207,7 @@ export function Modal({
     <dialog
       ref={ref}
       aria-label={title}
-      className="card active"
+      className="card active modal"
       onCancel={(e) => {
         e.preventDefault();
         close();

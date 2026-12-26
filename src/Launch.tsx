@@ -49,10 +49,10 @@ export function CaseLaunchOverlay() {
           />
         </h1>
         <motion.b
-          className="badge"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.35 }}
+          className="stamp"
+          initial={{ opacity: 0, scale: 2.4, rotate: -14 }}
+          animate={{ opacity: 1, scale: 1, rotate: -7 }}
+          transition={{ delay: 1.25, duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
         >
           ACCESO CONCEDIDO
         </motion.b>
@@ -60,13 +60,18 @@ export function CaseLaunchOverlay() {
     </motion.div>
   );
 }
-export function GlitchOverlay() {
+export function GlitchOverlay({ text }: { text: string }) {
   return (
     <motion.div
       aria-hidden
       className="glitch"
-      animate={{ opacity: [0, 0.8, 0.2, 0.65, 0], x: [-10, 6, -6, 2, 0] }}
-      transition={{ duration: 0.35 }}
-    />
+      animate={{ opacity: [0, 1, 1, 0] }}
+      transition={{ duration: 1.4, times: [0, 0.06, 0.8, 1] }}
+    >
+      <div>
+        <span className="tag red-tag">Alerta de seguridad</span>
+        <b>{text}</b>
+      </div>
+    </motion.div>
   );
 }

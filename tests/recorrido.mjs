@@ -264,6 +264,8 @@ function simulate(samples, priceOf) {
         })),
     config: () => ({
       ...store.settings,
+      version: JSON.stringify([live(), rows.map((r) => [r.published, r.data])]),
+      promo: live().find((p) => p.theme) ?? live()[0] ?? null,
       theme: live().find((p) => p.theme)?.theme ?? "",
       banner: live().find((p) => p.banner)?.banner ?? store.settings.banner,
       google: false,
@@ -380,12 +382,19 @@ function simulate(samples, priceOf) {
 
 const data = JSON.stringify([sample, paid]).replaceAll("<", "\\u003c");
 mkdirSync("test-results", { recursive: true });
-writeFileSync(
-  "test-results/Black-Cypher-recorrido.html",
-  readFileSync("dist/Black-Cypher.html", "utf8").replace(
-    "<head>",
-    () =>
-      `<head><meta name="bc-service" content="online"><meta name="claude:search" content="Recorrido interactivo de Black Cypher, una aplicación oscura de investigación criminal ficticia. Permite abrir un expediente de prueba, revisar plano, evidencias, audios, sospechosos y terminal, y enviar un veredicto."><script>(${simulate})(${data},${priceOf})</script>`,
-  ),
-);
-console.log("test-results/Black-Cypher-recorrido.html");
+// El segundo archivo abre directo en el panel. Ambos comparten la misma aplicación.
+for (const [name, start] of [
+  ["recorrido", ""],
+  ["panel", 'location.hash="panel";'],
+]) {
+  const file = `test-results/Black-Cypher-${name}.html`;
+  writeFileSync(
+    file,
+    readFileSync("dist/Black-Cypher.html", "utf8").replace(
+      "<head>",
+      () =>
+        `<head><meta name="bc-service" content="online"><script>${start}(${simulate})(${data},${priceOf})</script>`,
+    ),
+  );
+  console.log(file);
+}

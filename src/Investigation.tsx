@@ -409,7 +409,7 @@ export function Investigation({ page }: { page: Page }) {
       )}
       {flash && (
         <>
-          {!reduce && <GlitchOverlay />}
+          {!reduce && <GlitchOverlay text="ACCESO LIBERADO" />}
           {user.alerts && (
             <div role="status" className="toast card active">
               Terminal y evidencias secretas desbloqueadas

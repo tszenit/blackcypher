@@ -22,11 +22,11 @@ import {
 } from "lucide-react";
 import { BlackCypherLogo, Button, Change, Modal, spring } from "./ui/base";
 import { useNav, pageOf, useCase, type Page } from "./nav";
-import { label, sectionsOf } from "./data/caseSchema";
+import { catalog, label, sectionsOf } from "./data/caseSchema";
 import { Account, Backup } from "./Account";
 import { Panel } from "./Panel";
 import { Friends } from "./Social";
-import { getConfig, online } from "./service";
+import { getConfig, online, useConfig } from "./service";
 import { ShieldCheck } from "lucide-react";
 import { Shop } from "./Shop";
 const sectionIcons = {
@@ -43,13 +43,7 @@ const home: Item = ["Mis Casos", Folder],
   account: Item = ["Mi Cuenta", CircleUserRound, undefined, "Perfil"],
   friends: Item = ["Amigos", Users];
 function Banner() {
-  const [text, set] = useState("");
-  useEffect(() => {
-    const show = (e: Event) => set((e as CustomEvent<string>).detail);
-    window.addEventListener("banner", show);
-    if (online) getConfig(true).catch(() => {});
-    return () => window.removeEventListener("banner", show);
-  }, []);
+  const text = useConfig((s) => s.config?.banner);
   return text ? (
     <div className="season card" role="note">
       <Sparkles size={18} />
@@ -57,7 +51,24 @@ function Banner() {
     </div>
   ) : null;
 }
+// Precios, promociones y temporadas llegan solos: al abrir, al volver a la app y cada minuto.
+function useLive() {
+  useEffect(() => {
+    if (!online) return;
+    const check = () => {
+      if (!document.hidden) getConfig(true).catch(() => {});
+    };
+    check();
+    const id = setInterval(check, 60000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+}
 export function Shell() {
+  useLive();
   const { page, launch, id } = useNav();
   const { c, r: record, user, go } = useCase();
   const r = c?.id === id ? record : undefined;
@@ -164,7 +175,9 @@ export function Shell() {
         </aside>
       </LayoutGroup>
       <main className="workspace">
-        {!playing && page !== "Administración" && <Banner />}
+        {!playing &&
+          page !== "Administración" &&
+          !(page === "Catálogo" && catalog.length) && <Banner />}
         <Change id={page}>
           {page === "Mi Cuenta" ? (
             <Account />

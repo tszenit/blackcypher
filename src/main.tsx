@@ -2,7 +2,7 @@ import { Shell } from "./Shell";
 import { createRoot } from "react-dom/client";
 import { useState, useCallback, useEffect } from "react";
 import { AnimatePresence, MotionConfig, useReducedMotion } from "framer-motion";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles/theme.css";
 import "./styles/studio.css";
@@ -51,8 +51,14 @@ function Consent() {
     </main>
   );
 }
+// app.blackcypher.cl/panel abre Administración. El permiso lo decide siempre el servidor.
+const panel =
+  online && (location.pathname === "/panel" || location.hash === "#panel");
 function Home() {
   const { user } = useAccount();
+  useEffect(() => {
+    if (panel && user.owner) useNav.getState().go("Administración");
+  }, [user.owner]);
   return online && !user.terms ? <Consent /> : <Shell />;
 }
 function App() {

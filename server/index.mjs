@@ -579,7 +579,18 @@ async function api(action, req, res, b, ip) {
     const live = promos().filter(
       (p) => p.active && p.starts <= now && now < p.ends && !p.coupon,
     );
+    const top = live.find((p) => p.theme) ?? live[0];
     return {
+      // Cambia cuando el panel publica algo: así la app sabe cuándo volver a pedir el catálogo.
+      version: encode(
+        JSON.stringify([
+          live,
+          all("SELECT id,published,revision FROM cases ORDER BY id"),
+        ]),
+      ).slice(0, 12),
+      promo: top
+        ? { name: top.name, type: top.type, value: top.value, ends: top.ends }
+        : null,
       business,
       rut,
       address,
@@ -1189,7 +1200,9 @@ createServer(async (req, res) => {
       "Método incorrecto.",
       405,
     );
-    if (["/", "/index.html", "/terminos", "/privacidad"].includes(path)) {
+    if (
+      ["/", "/index.html", "/terminos", "/privacidad", "/panel"].includes(path)
+    ) {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.end(index);
       return;
