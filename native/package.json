@@ -1,0 +1,47 @@
+{
+  "name": "black-cypher",
+  "productName": "Black Cypher",
+  "version": "1.1.0",
+  "description": "Investiga expedientes criminales de ficción.",
+  "author": "Black Cypher",
+  "private": true,
+  "main": "windows/main.cjs",
+  "scripts": {
+    "prepare:web": "node prepare.mjs",
+    "windows": "npm run prepare:web && electron-builder --win --x64 --publish never",
+    "android": "npm run prepare:web && cap sync android && cd android && ./gradlew assembleDebug",
+    "ios": "npm run prepare:web && cap sync ios"
+  },
+  "build": {
+    "appId": "cl.blackcypher.app",
+    "directories": {
+      "output": "../release/windows"
+    },
+    "files": [
+      "windows/**",
+      "www/**"
+    ],
+    "win": {
+      "icon": "icons/icon-1024.png",
+      "target": [
+        "portable",
+        "zip"
+      ],
+      "artifactName": "Black-Cypher-${version}-${arch}.${ext}"
+    },
+    "electronLanguages": [
+      "es",
+      "es-419",
+      "en-US"
+    ],
+    "compression": "normal"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

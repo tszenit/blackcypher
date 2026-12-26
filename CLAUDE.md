@@ -1,0 +1,42 @@
+# Black Cypher · guía para Claude Code
+
+Este repositorio contiene una aplicación en marcha. Continúa sobre el código existente. Habla con el dueño en español y escribe la interfaz en español natural de Chile. Lee README.md y los últimos hitos de PROGRESS.md. Revisa git status si hay repositorio y conserva los cambios del usuario. El ZIP funciona sin GitHub.
+
+## Qué hay hoy
+
+- Beta 1.1 con la corrección del registro del HTML incluida. El catálogo empieza vacío con «Próximamente». Solo el propietario crea, importa, publica o retira expedientes. Los casos publicados son gratuitos.
+- La idea original combinaba sobres físicos, una tienda y pagos en CLP. Los primeros hitos, las referencias históricas y algunas reglas antiguas describen esa etapa. El dueño pidió retirar casos de ejemplo y accesos ficticios. No reactives códigos de prueba, compras simuladas ni historias de muestra en el catálogo. Usa casos efímeros en pruebas.
+- Quiere una experiencia inmersiva y profesional. Conserva la marca hexagonal, los tonos carbón, oro y carmesí, Inter y JetBrains Mono locales, paneles cálidos y movimiento reducido. Mantén la navegación móvil y la barra lateral desde 1024 px. Las capturas generadas por las pruebas sirven para comparar.
+- El destino propuesto es blackcypher.cl para descargas y app.blackcypher.cl para el juego. El dueño dejó la subida para después. Espera su autorización para publicar, enviar cambios a GitHub o tocar producción. No hay un servidor público configurado en esta entrega.
+
+## Puesta en marcha
+
+Trabaja en la carpeta que contiene este archivo y package.json. Usa Node.js 24 y npm. Instala con `npm ci` en una copia limpia. `npm run verify` compila el HTML y el servidor y ejecuta las tres suites. Si falta Chromium usa `npx playwright install chromium`. También se admite CHROME_PATH. Los puertos de prueba son 39153 y 39154. Las pruebas usan SQLite temporal y escriben capturas en test-results/.
+
+- Para el producto completo ejecuta `npm run build` si falta dist y después `npm start`. Abre http://127.0.0.1:3180 exactamente. El servidor sirve dist e inyecta la marca de modo conectado. Vuelve a compilar y reinicia el servidor si modificas la aplicación.
+- Para trabajar en la interfaz local usa `npm run dev`. El HTML autónomo se genera con `npm run portable` en dist/Black-Cypher.html. Los empaquetadores nativos locales leen ese archivo. Vite vacía dist al compilar. Guarda los entregables fuera antes de reconstruir.
+- La cuenta conectada se registra desde la web. La asignación del único propietario es manual mediante `npm run owner` en otra terminal con la misma base. El dueño debe verificar su nombre y correo antes de confirmar. Se revocan sus sesiones y debe ingresar de nuevo. Nunca otorgues privilegios al primer registro ni confíes en datos del cliente para autorizarlos.
+- El HTML, el APK y el instalador local de Windows mantienen cuentas separadas en cada almacenamiento. No reciben el catálogo remoto. La vista previa puede bloquear formularios o almacenamiento. Conserva el manejo del clic y Enter y el aviso de modo temporal.
+- Los comandos para Docker y las compilaciones nativas están en DESPLIEGUE.md y native/README.md. Las rutas de Bash se pueden usar desde Linux o WSL con las herramientas correspondientes.
+
+## Mapa técnico
+
+| Área | Archivos y decisiones |
+|---|---|
+| Interfaz | React 18, TypeScript estricto, Vite, Tailwind, Lucide, Framer Motion. src/main.tsx, Shell.tsx, nav.ts y styles/ |
+| Acceso | src/Auth.tsx, Account.tsx, ui/AccountForm.tsx, ui/base.tsx. Correos normalizados y confirmación de contraseña en vivo, mínimo de 10 caracteres en altas y cambios |
+| Persistencia | src/store.ts usa Zustand y almacenamiento local. src/service.ts llama al servidor por el mismo origen. Las partidas y notas personales son locales por cuenta y caso |
+| Servidor | server/index.mjs y server/schema.mjs. Node 24, SQLite, Zod, scrypt y cookies HttpOnly. El servidor conserva cuentas, sesiones, amistades, libreta compartida y catálogo |
+| Autoría | src/Admin.tsx, data/caseSchema.ts y Shop.tsx. ID estable, borrador, validación, revisión, publicación y retirada. Actualiza tipos, esquema y editor juntos |
+| Investigación | src/Investigation.tsx, AudioLab.tsx, Terminal.tsx, Launch.tsx y Social.tsx. La red de amigos usa códigos y aceptación. La libreta por pareja requiere amistad y caso Cooperativo |
+| Distribución | scripts/portable.mjs, native/ (Electron para Windows, Capacitor para Android e iOS) y Dockerfile. scripts/studio.sh no se recuperó |
+
+## Verificación y próximos pasos
+
+1. Mantén el usuario normal separado de Administración. Comprueba registro duplicado, claves distintas, credenciales incorrectas, persistencia, revocación y perfil.
+2. Prueba borrador privado, publicación, consentimiento de amistad, libreta, reproducción inversa, PIN, desenlaces y retirada. El PIN es una mecánica de juego. El servidor comprueba el veredicto.
+3. Ejecuta `npm run verify` y `npx tsc --noEmit` antes de marcar un hito terminado. Revisa 390×844 y 1440×900. Documenta lo verificado y cualquier limitación en PROGRESS.md. Mantén los commits acotados, sin incluir credenciales, datos privados ni compilaciones.
+4. Queda pendiente reproducir en Windows real el informe de que el instalador no abre y validar los instaladores en hardware. Los paquetes anteriores son previos al último arreglo del HTML. Reconstrúyelos desde las fuentes cuando el dueño lo solicite.
+5. Antes de un lanzamiento amplio hay que decidir la sincronización del progreso, verificación y recuperación de correo, segundo factor del propietario, copias de seguridad, privacidad, alojamiento y firma de las aplicaciones. La tienda y los pagos reales requerirían un encargo adicional.
+
+Evita leer o compartir datos de private/, claves de firma, cookies, variables privadas o exportaciones reales de autor. Prueba con identidades y bases temporales. Las exportaciones JSON contienen las soluciones.

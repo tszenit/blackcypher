@@ -1,0 +1,22 @@
+# Continuidad · Black Cypher
+Cada marca implica build, tsc y prueba Chromium en móvil y escritorio. Retomar por la primera casilla pendiente. Consultar AGENTS.md y git log.
+- [x] 1. Base, tema, logo SVG, splash 2,8 s con dibujo, pulso, scramble, láser y omisión, transición vertical, movimiento reducido, registro, acceso local y demos Apple y Google.
+- [x] 2. Biblioteca, navegación compartida, tienda y detalles, switch con total animado, compra digital, despacho y Webpay simulado, comprobante, canje y activación con casillas animadas y bloqueo, inicio anticipado, respaldo A4, perfil completo y modo test.
+- [x] 3. Motor por datos, apertura 2,4 s con sello, censura, láser y cascada, tablero, plano, notas, progreso, búsqueda, secretos, glitch, evidencias con zoom y citas, sospechosos.
+- [x] 4. Laboratorio Web Audio, síntesis, archivo local, onda, velocidad, reversa, transcripción progresiva y pista.
+- [x] 5. Terminal, cámaras con REC, pausa, zoom y rotación, PIN temporal, escritorio, veredicto doble y pruebas integradas.
+- [x] 6. Revisión final de navegación, animaciones y compra digital. Empaquetado HTML con recursos incluidos y prueba de cuenta sin red.
+- [x] 7. Android · APK local firmado, impresión y selección de audio.
+- [x] 8. Windows · Instalador x64 por usuario con acceso directo y desinstalación.
+
+## Versión 1.1
+- [x] 9. Acceso portátil y conectado, servidor SQLite, contactos con consentimiento, catálogo sin ejemplos, permisos exclusivos, editor e importación, publicación y pruebas de integración.
+- [x] 10. Distribución para pruebas y despliegue, revisión de paquetes, documentación y verificación final.
+
+La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito inicialmente vacío. Estudio y la edición HTTPS usan el servidor. El HTML y las dos ediciones nativas son locales. Se verificaron Chromium, la imagen Docker, la CLI de propietario, la firma del APK y el contenido del instalador Windows. Pendientes para el lanzamiento público en DESPLIEGUE.md. No se ha publicado en GitHub ni se han ejecutado los instaladores en equipos físicos.
+
+- [x] 11. HTML portátil. Registro e ingreso locales por clic o Enter en visores sin envío de formularios, aviso de modo temporal, validación mientras se escribe y al cambiar contraseña. Se probó el archivo local con Electron y el visor restringido con Chromium. En esta revisión se actualizan el HTML y los fuentes. Los paquetes nativos y de servidor distribuidos anteriormente conservan la versión 1.1 original.
+
+- [x] 12. Migración a Claude Code. Se agregaron CLAUDE.md, INICIO-CLAUDE.md, la receta /verificar-black-cypher y npm run verify. Se eliminaron las rutas de capturas exclusivas de Linux. Pasaron compilación, TypeScript, Chromium en ambos tamaños, HTML restringido y pruebas del propietario con Node 24 en Linux. Pendientes la verificación en Windows real y el ingreso a Claude Code en el equipo del dueño.
+
+- [x] 13. Reconstrucción y aplicaciones nativas (25 de diciembre de 2026). Las fuentes llegaron incompletas. Se recuperaron del HTML 1.1 compilado src/ui, src/data/caseSchema.ts, los estilos y la imagen, y se reescribieron scripts/portable.mjs, los íconos, el manifiesto y las tres suites. Pasaron TypeScript, la compilación y las tres suites con Node 24 en 390×844 y 1440×900. native/ se rehízo con Electron para Windows y Capacitor para Android e iOS, y el encabezado respeta el notch. Se compilaron el ejecutable portátil de Windows sin firma y un APK con firma de depuración. La ventana de escritorio se probó con Electron en Linux, con registro y persistencia. Sin verificar en Windows real, en un teléfono Android ni en iOS, que requiere un Mac. No se recuperaron scripts/studio.sh ni la receta /verificar-black-cypher. No se subió nada a GitHub.

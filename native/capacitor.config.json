@@ -1,0 +1,7 @@
+{
+  "appId": "cl.blackcypher.app",
+  "appName": "Black Cypher",
+  "webDir": "www",
+  "backgroundColor": "#0a0a0b",
+  "plugins": { "SystemBars": { "style": "DARK" } }
+}

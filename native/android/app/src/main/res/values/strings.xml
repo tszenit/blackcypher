@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Black Cypher</string>
+    <string name="title_activity_main">Black Cypher</string>
+    <string name="package_name">cl.blackcypher.app</string>
+    <string name="custom_url_scheme">cl.blackcypher.app</string>
+</resources>

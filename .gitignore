@@ -1,0 +1,13 @@
+node_modules/
+dist/
+release/
+private/
+test-results/
+*.sqlite*
+.env*
+*.jks
+*.p12
+expediente-*.json
+native/www/
+native/android/app/src/main/assets/public/
+native/ios/App/App/public/
