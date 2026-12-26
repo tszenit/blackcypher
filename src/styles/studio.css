@@ -803,6 +803,11 @@ body::after {
   opacity: 0.8;
   font: 12px JetBrains Mono Variable;
 }
+@media (min-width: 1024px) {
+  .alone {
+    --rail: 0px;
+  }
+}
 .actions {
   display: flex;
   flex-wrap: wrap;

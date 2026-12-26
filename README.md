@@ -7,7 +7,7 @@ Descarga **Black-Cypher-Estudio-Windows.zip** y extrae todo el contenido en una 
 1. Ejecuta **1-Abrir.cmd**. Mantén la consola abierta. Entra al sitio que se abre en tu navegador o visita [Black Cypher local](http://127.0.0.1:3180).
 2. Crea tu cuenta aquí. Escribe un alias, un correo y una contraseña exclusiva de al menos 10 caracteres. En **Mi Cuenta** verás tu identificador. También puedes copiarlo desde **Amigos**.
 3. Ejecuta **2-Administrador.cmd**. Pega el código que empieza por BC- y pulsa Enter. **Comprueba tu nombre y correo** antes de escribir CONFIRMAR. Cierra la consola si algo no coincide.
-4. Actualiza el navegador e inicia sesión nuevamente. Verás **Administración** en la barra lateral y en **Mi Cuenta**. Sólo hay una cuenta administradora por base. El registro inicial nunca otorga ese permiso.
+4. Actualiza el navegador e inicia sesión nuevamente. Después abre http://127.0.0.1:3180/panel. La app no muestra ningún acceso y, para otras cuentas, esa dirección no existe. Sólo hay una cuenta administradora por base. El registro inicial nunca otorga ese permiso.
 5. Al terminar cierra la consola de la primera aplicación. Para continuar en otra ocasión abre **1-Abrir.cmd** en la misma carpeta. El servidor solo escucha en este equipo.
 
 El directorio **private** contiene la base SQLite, credenciales derivadas y datos privados. Con el servidor detenido, guarda una copia íntegra cifrada en otra ubicación segura. No lo subas a GitHub ni compartas la carpeta del servidor. Cualquiera con control del sistema de archivos del servidor podría modificar los datos. Guarda tu clave en un gestor de contraseñas. La beta no incluye recuperación automática por correo.

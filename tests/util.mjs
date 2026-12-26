@@ -78,7 +78,7 @@ export async function serve(port, dir, env = {}) {
 export function client(port) {
   const origin = "http://127.0.0.1:" + port;
   let cookie = "";
-  return async (action, data = {}, headers = {}) => {
+  const call = async (action, data = {}, headers = {}) => {
     const res = await fetch(origin + "/api/" + action, {
       method: "POST",
       headers: {
@@ -93,6 +93,8 @@ export function client(port) {
     if (set) cookie = set.split(";")[0];
     return { status: res.status, body: await res.json() };
   };
+  call.cookie = () => cookie;
+  return call;
 }
 export function owner(dir, id, answer = "CONFIRMAR") {
   return new Promise((ok) => {

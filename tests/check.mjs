@@ -25,7 +25,6 @@ const nav = (page, size, name) =>
 async function play(size, name) {
   const page = await open(b, size, url);
   await register(page, name, size + "@example.org", password);
-  assert.equal(await button(page, "Administración").count(), 0);
   await nav(page, size, "Catálogo");
   await button(page, "Ver expediente").click();
   await button(page, "Entrar al caso").click();
@@ -145,7 +144,8 @@ try {
   await admin.getByLabel("Correo electrónico").fill("ana@example.org");
   await admin.getByLabel("Contraseña", { exact: true }).fill(password);
   await button(admin, "Entrar a Black Cypher").click();
-  await button(admin, "Administración").click();
+  await admin.getByRole("heading", { name: "Mis casos" }).waitFor();
+  await admin.goto(url + "/panel");
   await button(admin, "Casos").click();
   await button(admin, "Crear caso").click();
   await admin.locator("[name=category]").selectOption("Cooperativo");

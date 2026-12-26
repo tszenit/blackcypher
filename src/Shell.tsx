@@ -21,10 +21,8 @@ import { BlackCypherLogo, Button, Change, spring } from "./ui/base";
 import { useNav, pageOf, useCase, type Page } from "./nav";
 import { catalog, label, sectionsOf } from "./data/caseSchema";
 import { Account, Backup } from "./Account";
-import { Panel } from "./Panel";
 import { Friends } from "./Social";
 import { getConfig, online, useConfig } from "./service";
-import { ShieldCheck } from "lucide-react";
 import { Shop } from "./Shop";
 const sectionIcons = {
   Tablero: LayoutGrid,
@@ -67,7 +65,7 @@ function useLive() {
 export function Shell() {
   useLive();
   const { page, launch, id } = useNav();
-  const { c, r: record, user, go } = useCase();
+  const { c, r: record, go } = useCase();
   const r = c?.id === id ? record : undefined;
   const sections = c?.id === id && r ? sectionsOf(c) : [];
   const playing = sections.some((x) => pageOf(x) === page);
@@ -136,30 +134,16 @@ export function Shell() {
             </>
           )}
           <div className="flex-1" />
-          {online && user.owner && (
-            <Button
-              aria-current={page === "Administración" ? "page" : undefined}
-              className={page === "Administración" ? "gold" : ""}
-              onClick={() => go("Administración")}
-            >
-              <ShieldCheck />
-              Administración
-            </Button>
-          )}
           {item(account)}
         </aside>
       </LayoutGroup>
       <main className="workspace">
-        {!playing &&
-          page !== "Administración" &&
-          !(page === "Catálogo" && catalog.length) && <Banner />}
+        {!playing && !(page === "Catálogo" && catalog.length) && <Banner />}
         <Change id={page}>
           {page === "Mi Cuenta" ? (
             <Account />
           ) : page === "Amigos" ? (
             <Friends />
-          ) : page === "Administración" && user.owner && online ? (
-            <Panel />
           ) : page === "Respaldo PDF" && c && r ? (
             <Backup />
           ) : playing && c && r ? (

@@ -1,7 +1,9 @@
+import assert from "node:assert/strict";
 // Genera test-results/Black-Cypher-recorrido.html para revisar todas las pantallas sin servidor.
 // El expediente es efímero: vive solo en este archivo y nunca entra en la aplicación.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { schema } from "../server/schema.mjs";
+import { inline } from "../scripts/portable.mjs";
 import { inForce, priceOf } from "../server/commerce.mjs";
 
 const evidence =
@@ -140,12 +142,11 @@ const paid = schema.parse({
 });
 
 // Se ejecuta en el navegador y responde en memoria lo que respondería el servidor.
-function simulate(samples, priceOf, inForce) {
+function simulate(samples, priceOf, inForce, extend) {
   const user = {
     id: "BC-RECORRIDO",
     name: "Visita",
     email: "visita@example.org",
-    owner: true,
     terms: true,
     marketing: true,
     password: true,
@@ -196,45 +197,6 @@ function simulate(samples, priceOf, inForce) {
         active: true,
       },
     ],
-    orders: [
-      {
-        id: "BC0001PRUEBA",
-        email: "max@example.org",
-        name: "Max",
-        title: "Cartas de prueba",
-        kind: "kit",
-        amount: 19492,
-        promo: "Año Nuevo",
-        method: "Webpay",
-        status: "paid",
-        auth: "1213",
-        code: "PRUEB-A2345",
-        delivery: "Por preparar",
-        tracking: "",
-        note: "",
-        created: now - 3600000,
-        shipping: {
-          name: "Max",
-          phone: "+56 9 0000 0000",
-          address: "Calle de prueba 1",
-          comuna: "Ñuñoa",
-          region: "Metropolitana",
-        },
-      },
-    ],
-    codes: [],
-    mails: [],
-    users: ["Visita", "Luz", "Max"].map((name, i) => ({
-      id: ["BC-RECORRIDO", "BC-LUZ", "BC-MAX"][i],
-      name,
-      email: name.toLowerCase() + "@example.org",
-      owner: Number(!i),
-      marketing: Number(i < 2),
-      google: Number(i === 1),
-      created: now - i * 86400000,
-      orders: Number(i === 2),
-      spent: i === 2 ? 19492 : 0,
-    })),
   };
   const owned = new Set();
   const top = () => inForce(store.promos, Date.now()).find((p) => !p.coupon);
@@ -310,6 +272,100 @@ function simulate(samples, priceOf, inForce) {
       fail(
         "En el recorrido no se paga. Usa el código PRUEB-A2345 en Mi Cuenta para abrir este caso.",
       ),
+    verdict(b) {
+      const c = rows.find((r) => r.data.id === b.id).data;
+      if (c.trap && b.code === c.trap)
+        return { outcome: "trap", text: c.falseEnding };
+      if ((!c.solution || b.code === c.solution) && b.person === c.culprit)
+        return { outcome: "won", text: c.truth };
+      return {
+        outcome: "retry",
+        text: "Revisa las pruebas y la identidad de la persona responsable.",
+      };
+    },
+    friends(b) {
+      if (b.op === "accept")
+        friends.find((f) => f.id === b.id).state = "friend";
+      if (b.op === "remove") friends = friends.filter((f) => f.id !== b.id);
+      if (b.op === "invite")
+        friends.push({ id: b.id, name: "Invitación", state: "sent" });
+      return friends.map((f) => ({ ...f }));
+    },
+    notes(b) {
+      if (b.text)
+        notes.push({ id: notes.length + 1, author: user.id, body: b.text });
+      return [...notes];
+    },
+  };
+  extend?.(actions, { rows, store, top, fail, now });
+  // Los visores restringidos bloquean el envío de formularios: el clic lo reemplaza.
+  document.addEventListener("click", (e) => {
+    const send = e.target.closest?.('button[type="submit"]');
+    if (e.defaultPrevented || !send?.form) return;
+    e.preventDefault();
+    if (send.form.noValidate || send.form.reportValidity())
+      send.form.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+  });
+  const real = window.fetch.bind(window);
+  window.fetch = async (url, options) => {
+    if (!String(url).startsWith("/api/")) return real(url, options);
+    try {
+      const run = actions[String(url).slice(5)];
+      return new Response(JSON.stringify(run(JSON.parse(options.body))));
+    } catch (error) {
+      return new Response(JSON.stringify({ error: error.message }), {
+        status: 400,
+      });
+    }
+  };
+}
+
+// Solo el archivo privado lleva el panel: el recorrido para clientes no lo contiene.
+function manage(actions, { rows, store, top, fail, now }) {
+  Object.assign(store, {
+    orders: [
+      {
+        id: "BC0001PRUEBA",
+        email: "max@example.org",
+        name: "Max",
+        title: "Cartas de prueba",
+        kind: "kit",
+        amount: 19492,
+        promo: "Año Nuevo",
+        method: "Webpay",
+        status: "paid",
+        auth: "1213",
+        code: "PRUEB-A2345",
+        delivery: "Por preparar",
+        tracking: "",
+        note: "",
+        created: now - 3600000,
+        shipping: {
+          name: "Max",
+          phone: "+56 9 0000 0000",
+          address: "Calle de prueba 1",
+          comuna: "Ñuñoa",
+          region: "Metropolitana",
+        },
+      },
+    ],
+    codes: [],
+    mails: [],
+    users: ["Visita", "Luz", "Max"].map((name, i) => ({
+      id: ["BC-RECORRIDO", "BC-LUZ", "BC-MAX"][i],
+      name,
+      email: name.toLowerCase() + "@example.org",
+      owner: Number(!i),
+      marketing: Number(i < 2),
+      google: Number(i === 1),
+      created: now - i * 86400000,
+      orders: Number(i === 2),
+      spent: i === 2 ? 19492 : 0,
+    })),
+  });
+  Object.assign(actions, {
     panel(b) {
       const row = rows.find((r) => r.data.id === b.id),
         order = store.orders.find((o) => o.id === b.id);
@@ -349,30 +405,6 @@ function simulate(samples, priceOf, inForce) {
         ready: { google: false, mail: false, webpay: "integration" },
       };
     },
-    verdict(b) {
-      const c = rows.find((r) => r.data.id === b.id).data;
-      if (c.trap && b.code === c.trap)
-        return { outcome: "trap", text: c.falseEnding };
-      if ((!c.solution || b.code === c.solution) && b.person === c.culprit)
-        return { outcome: "won", text: c.truth };
-      return {
-        outcome: "retry",
-        text: "Revisa las pruebas y la identidad de la persona responsable.",
-      };
-    },
-    friends(b) {
-      if (b.op === "accept")
-        friends.find((f) => f.id === b.id).state = "friend";
-      if (b.op === "remove") friends = friends.filter((f) => f.id !== b.id);
-      if (b.op === "invite")
-        friends.push({ id: b.id, name: "Invitación", state: "sent" });
-      return friends.map((f) => ({ ...f }));
-    },
-    notes(b) {
-      if (b.text)
-        notes.push({ id: notes.length + 1, author: user.id, body: b.text });
-      return [...notes];
-    },
     admin(b) {
       const row = rows.find((r) => r.data.id === (b.id ?? b.data?.id));
       if (b.op === "save" && !row)
@@ -381,46 +413,60 @@ function simulate(samples, priceOf, inForce) {
       else if (b.op) row.published = b.op === "publish";
       return rows.map((r) => ({ ...r }));
     },
-  };
-  // Los visores restringidos bloquean el envío de formularios: el clic lo reemplaza.
-  document.addEventListener("click", (e) => {
-    const send = e.target.closest?.('button[type="submit"]');
-    if (e.defaultPrevented || !send?.form) return;
-    e.preventDefault();
-    if (send.form.noValidate || send.form.reportValidity())
-      send.form.dispatchEvent(
-        new Event("submit", { bubbles: true, cancelable: true }),
-      );
   });
-  const real = window.fetch.bind(window);
-  window.fetch = async (url, options) => {
-    if (!String(url).startsWith("/api/")) return real(url, options);
-    try {
-      const run = actions[String(url).slice(5)];
-      return new Response(JSON.stringify(run(JSON.parse(options.body))));
-    } catch (error) {
-      return new Response(JSON.stringify({ error: error.message }), {
-        status: 400,
-      });
-    }
-  };
 }
-
+// Alterna las dos aplicaciones en un mismo archivo; el servidor simulado conserva los cambios.
+function boot() {
+  const show = (id) => {
+    const root = document.createElement("div"),
+      script = document.createElement("script");
+    root.id = "root";
+    document.getElementById("root").replaceWith(root);
+    script.type = "module";
+    script.textContent = document.getElementById(id).textContent;
+    document.body.append(script);
+    back.hidden = id === "panel-code";
+  };
+  const back = document.createElement("button");
+  back.textContent = "Volver al panel";
+  back.className = "gold";
+  back.style.cssText = "position:fixed;z-index:60;right:16px;bottom:96px";
+  back.onclick = () => show("panel-code");
+  document.body.append(back);
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest?.('a[href="/"]')) return;
+    e.preventDefault();
+    show("app-code");
+  });
+  show("panel-code");
+}
 const data = JSON.stringify([sample, paid]).replaceAll("<", "\\u003c");
 mkdirSync("test-results", { recursive: true });
-// El segundo archivo abre directo en el panel. Ambos comparten la misma aplicación.
-for (const [name, start] of [
-  ["recorrido", ""],
-  ["panel", 'location.hash="panel";'],
+const start = (html, extend = "") =>
+  html.replace(
+    "<head>",
+    () =>
+      `<head><meta name="bc-service" content="online"><script>(${simulate})(${data},${priceOf},${inForce}${extend})</script>`,
+  );
+const module = /<script type="module">([\s\S]*?)<\/script>/;
+const app = readFileSync("dist/Black-Cypher.html", "utf8"),
+  code = inline("dist/panel/panel.html").match(module)[1];
+const both = app
+  .replace(module, "")
+  .replace(
+    "</body>",
+    () =>
+      `<script type="text/plain" id="app-code">${app.match(module)[1]}</script><script type="text/plain" id="panel-code">${code}</script><script>(${boot})()</script></body>`,
+  );
+for (const [name, html] of [
+  ["recorrido", start(app)],
+  ["panel", start(both, "," + manage)],
 ]) {
   const file = `test-results/Black-Cypher-${name}.html`;
-  writeFileSync(
-    file,
-    readFileSync("dist/Black-Cypher.html", "utf8").replace(
-      "<head>",
-      () =>
-        `<head><meta name="bc-service" content="online"><script>${start}(${simulate})(${data},${priceOf},${inForce})</script>`,
-    ),
-  );
+  writeFileSync(file, html);
   console.log(file);
 }
+assert.ok(
+  !/Administraci|ropietari|panel\(b\)|admin\(b\)/.test(start(app)),
+  "el recorrido no menciona el panel",
+);

@@ -4,7 +4,6 @@ export type Profile = {
   id: string;
   name: string;
   email: string;
-  owner: boolean;
   marketing?: boolean;
   terms?: boolean;
   password?: boolean;

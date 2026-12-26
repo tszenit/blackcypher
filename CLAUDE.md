@@ -34,7 +34,7 @@ Trabaja en la carpeta que contiene este archivo y package.json. Usa Node.js 24 y
 
 ## Verificación y próximos pasos
 
-1. Mantén el usuario normal separado de Administración. Comprueba registro duplicado, claves distintas, credenciales incorrectas, persistencia, revocación y perfil.
+1. El panel es una página aparte (panel.html, src/private.tsx) que el servidor entrega solo al propietario en /panel. El dueño pidió que sea secreto: la app del cliente no debe contener su código, enlaces ni menciones; tests/portable.mjs y tests/owner.mjs lo comprueban. Comprueba registro duplicado, claves distintas, credenciales incorrectas, persistencia, revocación y perfil.
 2. Prueba borrador privado, publicación, consentimiento de amistad, libreta, reproducción inversa, PIN, desenlaces y retirada. El PIN es una mecánica de juego. El servidor comprueba el veredicto.
 3. Ejecuta `npm run verify` y `npx tsc --noEmit` antes de marcar un hito terminado. Revisa 390×844 y 1440×900. Documenta lo verificado y cualquier limitación en PROGRESS.md. Mantén los commits acotados, sin incluir credenciales, datos privados ni compilaciones.
 4. Queda pendiente reproducir en Windows real el informe de que el instalador no abre y validar los instaladores en hardware. Los paquetes anteriores son previos al último arreglo del HTML. Reconstrúyelos desde las fuentes cuando el dueño lo solicite.

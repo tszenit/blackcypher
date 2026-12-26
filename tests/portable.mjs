@@ -5,6 +5,17 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { browser, button, open, register, sizes } from "./util.mjs";
 const file = resolve("dist/Black-Cypher.html");
+const html = readFileSync(file, "utf8");
+for (const word of [
+  "Administraci",
+  "administrador",
+  "ropietari",
+  "/panel",
+  '"panel"',
+  "Nueva promoción",
+  "Confirmar devolución",
+])
+  assert.ok(!html.includes(word), word + " no aparece en la app del cliente");
 // Visor restringido: ejecuta scripts, pero bloquea formularios y almacenamiento.
 const viewer = createServer((_, res) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -17,7 +28,6 @@ async function local(size) {
   const page = await open(b, size, pathToFileURL(file).href);
   await register(page, "Elisa", "elisa@example.org", password);
   await page.getByText("Hola, Elisa.").waitFor();
-  assert.equal(await button(page, "Administración").count(), 0);
   await page.reload();
   await page.getByText("Hola, Elisa.").waitFor();
   await button(page, size !== "escritorio" ? "Perfil" : "Mi Cuenta")

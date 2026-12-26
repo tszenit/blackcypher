@@ -178,7 +178,7 @@ try {
     assert.equal(r.status, 200, op + " · " + r.body.error);
     return r.body;
   };
-  assert.equal((await luz("panel", { op: "codes" })).status, 403);
+  assert.equal((await luz("panel", { op: "codes" })).status, 404);
 
   // Casos con estructura propia
   for (const c of [
@@ -503,13 +503,12 @@ try {
   );
   await phone.screenshot({ path: "test-results/temporada-movil.png" });
   await phone.goto(url + "/panel");
-  await phone.getByRole("heading", { name: "Mis casos" }).waitFor();
-  assert.equal(await button(phone, "Administración").count(), 0);
+  await phone.getByText("Recurso no disponible.").waitFor();
   await phone.context().close();
   step("Cambios del panel en vivo");
   step("Compra y caso con secciones propias en los tres tamaños");
   for (const size of ["movil", "tablet", "escritorio"]) {
-    const page = await open(b, size, url + "/panel");
+    const page = await open(b, size, url);
     await button(page, "Inicia sesión")
       .or(button(page, "Iniciar sesión"))
       .first()
@@ -517,6 +516,8 @@ try {
     await page.getByLabel("Correo electrónico").fill(boss.email);
     await page.getByLabel("Contraseña", { exact: true }).fill(password);
     await button(page, "Entrar a Black Cypher").click();
+    await page.getByRole("heading", { name: "Mis casos" }).waitFor();
+    await page.goto(url + "/panel");
     await page.getByText("Para abrir la tienda").waitFor();
     for (const tab of [
       "Resumen",

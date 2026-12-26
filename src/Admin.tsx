@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { FileUp, Plus, Download } from "lucide-react";
 import { request, message } from "./service";
-import { loadCatalog } from "./store";
 import { Button, Modal } from "./ui/base";
 import { kinds, type CaseSchema, type Section } from "./data/caseSchema";
 
@@ -188,7 +187,6 @@ export function Admin() {
               ? "Caso publicado. Ya está disponible en el catálogo."
               : "Caso retirado del catálogo.",
         );
-        await loadCatalog();
       }
     } catch (e) {
       show(undefined);

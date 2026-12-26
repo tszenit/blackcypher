@@ -9,7 +9,6 @@ export type Page =
   | ReturnType<typeof pageOf>
   | "Mis Casos"
   | "Amigos"
-  | "Administración"
   | "Catálogo"
   | "Mi Cuenta"
   | "Respaldo PDF";

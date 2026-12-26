@@ -50,3 +50,9 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Textos reescritos en lenguaje cotidiano, «¿Cómo se juega?», notas manuscritas con Caveat y sin controles de ventana simulados.
 - Un caso ya disponible siempre se puede abrir desde el catálogo, también con el formato de sobre elegido.
 - Verificado con las cuatro suites en tres tamaños. Sin probar en equipos físicos.
+
+## Hito 18 · Panel fuera de la app del cliente (26-12-2026)
+
+- Administración se compila aparte y el servidor la entrega en /panel solo a la sesión del propietario. Para el resto responde 404, igual que una ruta inexistente, incluidos sus archivos y sus acciones de la API.
+- La app, el HTML portátil y las apps nativas no contienen el panel, enlaces ni menciones. El perfil ya no informa quién es propietario.
+- El recorrido para clientes tampoco lo incluye. Black-Cypher-panel.html reúne ambas aplicaciones para la revisión del dueño.

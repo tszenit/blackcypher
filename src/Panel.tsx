@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Admin } from "./Admin";
 import { Button } from "./ui/base";
-import { loadCatalog } from "./store";
 import { getConfig, message, pesos, request } from "./service";
 
 type Promo = {
@@ -871,7 +870,6 @@ export function Panel() {
       set(await request<Data>("panel", { op, ...data }));
       tell(done);
       if (done) {
-        await loadCatalog();
         await getConfig(true);
       }
       return true;

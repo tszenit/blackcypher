@@ -173,7 +173,6 @@ const profile = (u) => ({
   id: u.id,
   name: u.name,
   email: u.email,
-  owner: !!u.owner,
   marketing: !!u.marketing,
   terms: u.terms === TERMS,
   password: !!u.hash,
@@ -948,11 +947,8 @@ async function api(action, req, res, b, ip) {
     ).reverse();
   }
   if (action === "admin" || action === "panel") {
-    requireThat(
-      user.owner === 1,
-      "Solo el propietario puede gestionar los casos.",
-      403,
-    );
+    // Para el resto de las cuentas responde igual que una ruta inexistente.
+    requireThat(user.owner === 1, "Ruta no disponible.", 404);
     if (action === "panel") {
       if (b.op === "mail") await panelMail(b);
       else if (b.op === "check") {
@@ -1215,11 +1211,25 @@ createServer(async (req, res) => {
       "Método incorrecto.",
       405,
     );
-    if (
-      ["/", "/index.html", "/terminos", "/privacidad", "/panel"].includes(path)
-    ) {
+    if (["/", "/index.html", "/terminos", "/privacidad"].includes(path)) {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.end(index);
+      return;
+    }
+    if (
+      /^\/panel(\/assets\/[a-zA-Z0-9._-]+)?$/.test(path) &&
+      one(
+        "SELECT 1 FROM sessions s JOIN users u ON u.id=s.uid WHERE s.token=? AND s.expires>? AND u.owner=1",
+        session(req),
+        Date.now(),
+      )
+    ) {
+      const file = path === "/panel" ? "/panel/panel.html" : path;
+      res.setHeader(
+        "Content-Type",
+        types[extname(file)] ?? "text/html; charset=utf-8",
+      );
+      res.end(readFileSync("dist" + file));
       return;
     }
     const type = types[extname(path)];

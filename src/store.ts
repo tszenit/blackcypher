@@ -90,10 +90,7 @@ function migrate() {
     write(
       key,
       Object.fromEntries(
-        items.map((a) => [
-          a.email,
-          { ...a, id: identifier(), cases: {}, owner: false },
-        ]),
+        items.map((a) => [a.email, { ...a, id: identifier(), cases: {} }]),
       ),
     );
 }
@@ -109,7 +106,7 @@ export const useStore = create<State>((set, get) => ({
       write("bc-progress:" + a.id, { cases: a.cases, alerts: a.alerts });
       set({ accounts: { [a.email]: a }, current: a.email });
     } else {
-      const next = { ...localAccounts(), [a.email]: { ...a, owner: false } };
+      const next = { ...localAccounts(), [a.email]: { ...a } };
       write(key, next);
       write(session, a.email);
       set({ accounts: next, current: a.email });
@@ -240,7 +237,6 @@ export async function authenticate(
     email,
     hash,
     alerts: true,
-    owner: false,
     cases: {},
     code: "",
   });

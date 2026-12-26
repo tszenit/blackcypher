@@ -117,11 +117,7 @@ export function Account() {
           <h2>{user.name}</h2>
           <p>{user.email}</p>
           <small className="badge mt-2">
-            {user.owner
-              ? "Propietario"
-              : online
-                ? "Cuenta conectada"
-                : "Cuenta local"}
+            {online ? "Cuenta conectada" : "Cuenta local"}
           </small>
           <code className="block mt-2">{user.id}</code>
         </div>
@@ -130,7 +126,6 @@ export function Account() {
         {[
           "Mis Casos",
           "Amigos",
-          ...(user.owner && online ? ["Administración"] : []),
           ...(!online || user.password ? ["Cambiar contraseña"] : []),
           "Notificaciones",
         ].map((t) => (
@@ -138,9 +133,7 @@ export function Account() {
             className="row option w-full"
             key={t}
             onClick={() =>
-              t === "Mis Casos" || t === "Amigos" || t === "Administración"
-                ? go(t)
-                : show(t)
+              t === "Mis Casos" || t === "Amigos" ? go(t) : show(t)
             }
           >
             {t}
@@ -163,12 +156,11 @@ export function Account() {
         >
           Cerrar sesión
         </Button>
-        {!user.owner && (
-          <Button className="red danger" onClick={() => show("Borrar cuenta")}>
-            <Trash2 size={18} />
-            Borrar cuenta
-          </Button>
-        )}
+        <Button className="red danger" onClick={() => show("Borrar cuenta")}>
+          <Trash2 size={18} />
+          Borrar cuenta
+        </Button>
+
         <div className="flex justify-center">
           <LegalLinks />
         </div>
