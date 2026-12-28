@@ -335,11 +335,26 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
         new Event("submit", { bubbles: true, cancelable: true }),
       );
   });
+  // El visor ignora la impresión en silencio: aquí se avisa.
+  window.print = () => {
+    const note = document.createElement("p");
+    note.role = "status";
+    note.textContent =
+      "Este recorrido no puede imprimir. En la app se abre la impresora de tu equipo, que también guarda en PDF.";
+    note.style.cssText =
+      "position:sticky;bottom:0;padding:14px;border-radius:8px;background:#132238;color:#fff";
+    (document.querySelector("dialog[open]") ?? document.body).append(note);
+    setTimeout(() => note.remove(), 7000);
+  };
   const real = window.fetch.bind(window);
+  // El visor tampoco deja leer un archivo recién subido por su dirección.
+  const blobs = new Map();
   window.fetch = async (url, options) => {
+    if (blobs.has(url)) return new Response(blobs.get(url));
     if (String(url).startsWith("/medios/") && actions.media) {
       const [, , id, slot] = url.split("/");
       actions.media(id, slot, options.body);
+      if (options.body) blobs.set(files[id][slot].url, options.body);
       return new Response("true");
     }
     if (!String(url).startsWith("/api/")) return real(url, options);
@@ -519,7 +534,31 @@ const both = app
     () =>
       `<script type="text/plain" id="app-code">${app.match(module)[1]}</script><script type="text/plain" id="panel-code">${code}</script><script>(${boot})()</script></body>`,
   );
+// Abre el caso real de inmediato, como lo verá quien lo compre.
+function enter() {
+  const steps = ["Catálogo", "Ver expediente"];
+  const timer = setInterval(() => {
+    const next = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent.trim() === steps[0] && b.checkVisibility(),
+    );
+    if (!next) return;
+    next.click();
+    steps.shift();
+    if (!steps.length) clearInterval(timer);
+  }, 60);
+}
 for (const [name, html] of [
+  ...(own.id
+    ? [
+        [
+          "caso",
+          start(app, [own], files).replace(
+            "</body>",
+            () => `<script>(${enter})()</script></body>`,
+          ),
+        ],
+      ]
+    : []),
   ["recorrido", start(app, [sample, paid, dossier], {})],
   ["panel", start(both, mine, files, "," + manage)],
 ]) {

@@ -71,5 +71,6 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Antes de abrir el caso se ven los papeles del sobre. Se imprimen o guardan en PDF uno a uno o todos juntos, cada uno en su hoja. Android e iOS abren la impresión del sistema mediante un puente nativo.
 - El informe final, las claves encadenadas, el PIN y el despacho se comprueban en el servidor. Las pistas de una etapa no viajan al teléfono hasta abrirla. «Reiniciar caso» borra lo abierto en el servidor y en el equipo.
 - El panel tiene un lugar por cada audio, imagen y video. Avisa cuántos faltan y advierte antes de publicar con archivos pendientes o precio $0. El JSON importado puede traer imágenes.
+- Los recorridos avisan que el visor no imprime y reproducen los audios recién subidos. Si release/expediente-01.json existe, tests/recorrido.mjs genera también Black-Cypher-caso.html, que abre directo en ese caso y es privado.
 - La historia real no está en el repositorio porque es público. Se importa desde un archivo privado.
 - Verificado con cinco suites, el caso real completo a 390, 820 y 1440 px, un PDF de nueve hojas y la compilación Java de Android. Sin probar en equipos físicos. El puente de iOS está escrito y falta compilarlo en un Mac.
