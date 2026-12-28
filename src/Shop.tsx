@@ -1,4 +1,4 @@
-import { useEffect, useState, type PointerEvent } from "react";
+import { useEffect, useState } from "react";
 import {
   RefreshCw,
   Package,
@@ -36,31 +36,10 @@ let notice = online
 if (notice) history.replaceState(null, "", "/");
 const pill = (o: Offer) =>
   "−" + Math.round((1 - o.total / o.base) * 100) + "% OFF";
-// Inclina la ficha hacia el puntero. El movimiento reducido lo anula en CSS.
-function tilt(e: PointerEvent<HTMLElement>) {
-  if (e.pointerType !== "mouse") return;
-  const card = e.currentTarget,
-    box = card.getBoundingClientRect(),
-    x = (e.clientX - box.left) / box.width,
-    y = (e.clientY - box.top) / box.height;
-  card.style.setProperty("--mx", x * 100 + "%");
-  card.style.setProperty("--my", y * 100 + "%");
-  card.style.setProperty("--rx", (0.5 - y) * 7 + "deg");
-  card.style.setProperty("--ry", (x - 0.5) * 7 + "deg");
-}
-function level(e: PointerEvent<HTMLElement>) {
-  e.currentTarget.style.setProperty("--rx", "0deg");
-  e.currentTarget.style.setProperty("--ry", "0deg");
-}
-function Envelope({ c, status }: { c: CaseSchema; status: string }) {
+function Envelope({ c }: { c: CaseSchema }) {
   return (
-    <div className={"dossier " + c.cover}>
-      <span className="tag">
-        Caso #{c.id}
-        {c.level && " · Nivel " + c.level}
-      </span>
-      <span className="tag red-tag">{status}</span>
-      <div className="envelope" aria-hidden>
+    <div className={"dossier " + c.cover} aria-hidden>
+      <div className="envelope">
         <svg viewBox="0 0 256 160" preserveAspectRatio="none">
           <path d="M0 0 128 84 256 0M0 160 98 64M256 160 158 64" />
         </svg>
@@ -134,8 +113,19 @@ export function Shop({ library }: { library: boolean }) {
     <div className="stack">
       {!library && !!list.length && <Hero />}
       <div className="row flex-wrap">
-        <div>
+        <div className="flex items-center gap-2">
           <h1>{library ? "Mis casos" : "Selecciona tu investigación"}</h1>
+          {online && (
+            <Button
+              aria-label="Actualizar"
+              title="Actualizar"
+              className="link"
+              onClick={refresh}
+              disabled={busy}
+            >
+              <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
+            </Button>
+          )}
         </div>
         <div className="flex items-center gap-3 flex-wrap">
           {kits && (
@@ -159,16 +149,6 @@ export function Shop({ library }: { library: boolean }) {
               })}
             </div>
           )}
-          {online && (
-            <Button
-              aria-label="Actualizar"
-              title="Actualizar"
-              onClick={refresh}
-              disabled={busy}
-            >
-              <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
-            </Button>
-          )}
         </div>
       </div>
       {info && (
@@ -182,9 +162,6 @@ export function Shop({ library }: { library: boolean }) {
             <div className="upcoming">
               <div className="case-art" />
               <div className="stack relative">
-                <div className="kicker">
-                  {catalog.length ? "Expedientes disponibles" : "Próximamente"}
-                </div>
                 <h2>
                   {library
                     ? "Hola, " + user.name.split(" ")[0] + "."
@@ -203,7 +180,6 @@ export function Shop({ library }: { library: boolean }) {
                     onClick={() => go("Catálogo")}
                   >
                     Ver el catálogo
-                    <ArrowRight size={18} />
                   </Button>
                 ) : (
                   <Button
@@ -258,28 +234,23 @@ export function Shop({ library }: { library: boolean }) {
               sale = kind === "kit" || !x.available,
               price = sale ? x.offers?.[kind] : undefined;
             return (
-              <section
-                key={x.id}
-                className="card product"
-                onPointerMove={tilt}
-                onPointerLeave={level}
-              >
-                <Envelope
-                  c={x}
-                  status={
-                    !x.available
-                      ? "Confidencial"
-                      : item?.solved
-                        ? "Resuelto"
-                        : item?.started
-                          ? "En curso"
-                          : "Disponible"
-                  }
-                />
+              <section key={x.id} className="card product">
+                <Envelope c={x} />
                 <div className="stack">
-                  <div className="row">
+                  <div>
                     <h2>{label(x)}</h2>
-                    <small className="hours">{x.hours || x.category}</small>
+                    <small>
+                      {[
+                        x.level && "Nivel " + x.level.toLowerCase(),
+                        x.hours || x.category,
+                        x.available &&
+                          (item?.solved
+                            ? "resuelto"
+                            : item?.started && "en curso"),
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </small>
                   </div>
                   <p>{x.summary}</p>
                   {item?.started && x.available && (
@@ -295,7 +266,7 @@ export function Shop({ library }: { library: boolean }) {
                         {price.total < price.base && (
                           <div className="flex items-center gap-2">
                             <s>{pesos(price.base)}</s>
-                            <span className="tag red-tag">{pill(price)}</span>
+                            <small className="off">{pill(price)}</small>
                           </div>
                         )}
                         <Money value={price.total} />{" "}
@@ -305,7 +276,6 @@ export function Shop({ library }: { library: boolean }) {
                     {x.available && (
                       <Button className="primary" onClick={() => view(x)}>
                         {item?.started ? "Abrir caso" : "Ver expediente"}
-                        <ArrowRight size={17} />
                       </Button>
                     )}
                     {sale && (

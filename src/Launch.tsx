@@ -69,7 +69,7 @@ export function GlitchOverlay({ text }: { text: string }) {
       transition={{ duration: 1.4, times: [0, 0.06, 0.8, 1] }}
     >
       <div>
-        <span className="tag red-tag">Alerta de seguridad</span>
+        <p>Alerta de seguridad</p>
         <b>{text}</b>
       </div>
     </motion.div>

@@ -886,10 +886,7 @@ export function Panel() {
   }, [tab]);
   return (
     <div className="stack studio">
-      <div>
-        <div className="kicker">Acceso exclusivo</div>
-        <h1>Administración</h1>
-      </div>
+      <h1>Administración</h1>
       <div className="tabs">
         {tabs.map((t) => (
           <Button

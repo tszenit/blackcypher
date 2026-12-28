@@ -14,12 +14,11 @@ import {
   LibraryBig,
   CircleUserRound,
   ChevronLeft,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { BlackCypherLogo, Button, Change, spring } from "./ui/base";
 import { useNav, pageOf, useCase, type Page } from "./nav";
-import { catalog, label, sectionsOf } from "./data/caseSchema";
+import { label, sectionsOf } from "./data/caseSchema";
 import { Account, Backup } from "./Account";
 import { Friends } from "./Social";
 import { getConfig, online, useConfig } from "./service";
@@ -40,10 +39,9 @@ const home: Item = ["Mis Casos", Folder],
 function Banner() {
   const text = useConfig((s) => s.config?.banner);
   return text ? (
-    <div className="season card" role="note">
-      <Sparkles size={18} />
+    <p className="season" role="note">
       {text}
-    </div>
+    </p>
   ) : null;
 }
 // Precios, promociones y temporadas llegan solos: al abrir, al volver a la app y cada minuto.
@@ -138,7 +136,7 @@ export function Shell() {
         </aside>
       </LayoutGroup>
       <main className="workspace">
-        {!playing && !(page === "Catálogo" && catalog.length) && <Banner />}
+        {page === "Mis Casos" && <Banner />}
         <Change id={page}>
           {page === "Mi Cuenta" ? (
             <Account />

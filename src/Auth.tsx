@@ -5,7 +5,7 @@ import {
   usePasswordCheck,
 } from "./ui/AccountForm";
 import { motion } from "framer-motion";
-import { ArrowRight, ShieldCheck, AlertCircle } from "lucide-react";
+import { ShieldCheck, AlertCircle } from "lucide-react";
 import { BlackCypherLogo, Button, Password, spring } from "./ui/base";
 import { authenticate, connect, temporary } from "./store";
 import {
@@ -166,13 +166,11 @@ export function AuthScreen() {
     <main className="gate">
       <div className="sky">
         <div className="skyCaption">
-          <span className="kicker">BLACK CYPHER / INVESTIGACIONES</span>
           <h1>
             La verdad está
             <br />
             en los detalles.
           </h1>
-          <div className="beam" />
         </div>
       </div>
       <section className="auth stack">
@@ -311,7 +309,6 @@ export function AuthScreen() {
                   : signup
                     ? "Crear mi cuenta"
                     : "Entrar a Black Cypher"}
-                <ArrowRight size={18} />
               </Button>
               {config?.google && !inApp && (
                 <>

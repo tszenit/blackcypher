@@ -12,12 +12,16 @@
     env(safe-area-inset-right, 0px)
   );
   color-scheme: dark;
-  --metal: linear-gradient(135deg, #ffe4a6 0%, #d4af6a 52%, #9e7b3b 100%);
   --accent: #d4af6a;
   --accent-2: #c81e2b;
-  --edge: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
-  --lit: color-mix(in srgb, var(--accent) 62%, transparent);
-  --glow: 0 0 34px color-mix(in srgb, var(--accent) 18%, transparent);
+  /* Las superficies se separan por tono. La línea queda para campos y divisiones. */
+  --surface: #171513;
+  --raised: #24211d;
+  --edge: 1px solid #ffffff1a;
+  --lit: #ffffff40;
+  --tint: color-mix(in srgb, var(--accent) 15%, transparent);
+  --radius: 14px;
+  --control: 9px;
   --gold: #e3c07c;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --muted: #bbb4a7;
@@ -111,27 +115,16 @@ button,
   background: #070708;
 }
 .metal {
-  background: var(--metal);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--gold);
 }
-.card,
-.segments {
-  background: rgba(20, 19, 18, 0.78);
-  border: var(--edge);
-  border-radius: 22px;
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
   padding: clamp(16px, 1.65vw, 26px);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  box-shadow: 0 18px 44px -18px #000b;
-  transition:
-    border-color 0.3s,
-    box-shadow 0.3s;
 }
-.active {
-  border-color: var(--lit);
-  box-shadow: var(--glow);
+button.active {
+  background: var(--tint);
+  border-color: transparent;
 }
 button,
 input,
@@ -139,9 +132,9 @@ textarea,
 select {
   min-height: 44px;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--control);
   border: var(--edge);
-  background: #ffffff0d;
+  background: #ffffff0a;
 }
 button {
   justify-content: center;
@@ -154,38 +147,29 @@ button {
 }
 button:hover {
   border-color: var(--lit);
-  background-color: #d4af6a20;
+  background-color: #ffffff14;
 }
 button:disabled {
   opacity: 0.55;
   cursor: default;
 }
+/* Carmesí que se apaga en negro, con el filo encendido solo donde nace la luz. */
 .primary {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(135deg, #c81e2b 0%, #9e1b24 100%);
-  box-shadow:
-    0 10px 30px -8px #c81e2ba6,
-    inset 0 1px 0 #ffe4a640;
-  border-color: #ffe4a652;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(105deg, #b81827, #5e0d16 62%, #2a070b) padding-box,
+    linear-gradient(105deg, #ff4456, #a3121f 38%, #1c0507 78%, #5e0d16)
+      border-box;
+  box-shadow: -6px 6px 28px -7px #ff2438b0;
   min-height: 48px;
   color: #fff;
 }
-.primary:hover {
-  background: linear-gradient(135deg, #d92534 0%, #a81d27 100%);
-  border-color: #ffe4a690;
-}
-button.primary::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 -120%;
-  width: 80%;
-  background: linear-gradient(100deg, transparent, #ffe4a661, transparent);
-  transform: skewX(-20deg);
-  transition: left 0.65s var(--ease);
-}
-button.primary:hover::before {
-  left: 140%;
+.primary:hover:not(:disabled) {
+  background:
+    linear-gradient(105deg, #d01d2e, #7a111d 62%, #3a0a10) padding-box,
+    linear-gradient(105deg, #ff6472, #c81e2b 38%, #3a0a10 78%, #8a1420)
+      border-box;
+  box-shadow: -4px 6px 32px -6px #ff2438b3;
 }
 .link,
 .segments button {
@@ -195,11 +179,13 @@ button.primary:hover::before {
   color: var(--gold);
 }
 .gold {
-  background: var(--metal);
+  background: var(--gold);
+  border-color: transparent;
   color: #24190c;
 }
 .segments {
-  border-radius: 16px;
+  background: #ffffff0d;
+  border-radius: calc(var(--control) + 4px);
   padding: 4px;
   gap: 0;
 }
@@ -210,17 +196,17 @@ button.primary:hover::before {
   color: var(--muted);
   min-height: 38px;
 }
+.gold:hover {
+  background: #f0d397;
+}
 .segments button[aria-pressed="true"] {
   color: #261a0d;
 }
 .indicator {
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: var(--control);
   z-index: -1;
-  box-shadow:
-    inset 0 0 0 1px #ffe4ae55,
-    var(--glow);
 }
 input,
 textarea,
@@ -258,8 +244,6 @@ dialog.card {
 }
 dialog::backdrop {
   background: #000b;
-  -webkit-backdrop-filter: blur(7px);
-  backdrop-filter: blur(7px);
 }
 body:has(dialog[open]) {
   overflow: hidden;
@@ -312,38 +296,41 @@ body:has(dialog[open]) {
 .auth .text-center button {
   display: inline-flex;
 }
-.accent,
-aside svg,
+h2.accent,
+h3.accent {
+  color: inherit;
+}
+.accent:not(h2, h3),
 nav [aria-current] {
   color: var(--gold);
 }
 hr {
   border-color: #ffffff21;
 }
-.badge,
-.webpay {
-  display: inline-block;
-  border: var(--edge);
-  padding: 5px 11px;
-  border-radius: 999px;
-  font-weight: 620;
-  font-size: 12px;
-  color: #e3c38a;
-  background: #dab6751a;
+.badge {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
 }
-.webpay,
-.badge.primary {
+.badge.gold {
+  background: none;
+  color: var(--gold);
+}
+.off {
+  color: #ff8a8f;
+  font-weight: 650;
+}
+.webpay {
+  padding: 5px 11px;
+  border-radius: 6px;
   background: #9e1b24;
   color: #fff;
-  border-color: #ee5155;
-  min-height: auto;
+  font-size: 12px;
+  font-weight: 620;
 }
-.webpay {
-  border-radius: 6px;
-}
-.danger {
-  border-color: #b91c268c;
-  background-color: #591d203d;
+button.danger {
+  border-color: transparent;
+  background-color: #591d2059;
 }
 button.option {
   border: 0;
@@ -366,9 +353,7 @@ nav {
   position: fixed;
   z-index: 10;
   display: flex;
-  background: #0a0a0bcc;
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+  background: #0d0c0b;
 }
 header {
   inset: 0 0 auto;
@@ -406,21 +391,29 @@ aside {
   margin: auto;
 }
 nav {
-  inset: auto 4% max(14px, var(--safe-bottom));
-  padding: 5px;
-  border: var(--edge);
-  border-radius: 999px;
-  box-shadow: 0 8px 26px #000b;
+  inset: auto 0 0;
+  padding: 0 calc(8px + var(--safe-side)) var(--safe-bottom);
+  border-top: var(--edge);
 }
 nav button {
   flex: 1;
   flex-direction: column;
-  font-size: 11px;
+  min-height: 62px;
+  border-radius: 0;
+  font-size: 12px;
   gap: 4px;
-  color: #c1bdb8;
+  color: #a8a298;
 }
+nav button:hover {
+  background: none;
+  transform: none !important;
+}
+/* Una sola señal: la línea que se desliza hasta la sección abierta. */
 nav .indicator {
-  background: linear-gradient(110deg, #b7925633, #eed19329);
+  inset: -1px 28% auto;
+  height: 2px;
+  border-radius: 0;
+  background: var(--gold);
 }
 .products {
   display: grid;
@@ -516,6 +509,7 @@ nav .indicator {
   }
 }
 progress {
+  width: 100%;
   height: 9px;
   border-radius: 20px;
   overflow: hidden;
@@ -525,7 +519,7 @@ progress::-webkit-progress-bar {
   background: transparent;
 }
 progress::-webkit-progress-value {
-  background: var(--metal);
+  background: var(--gold);
 }
 .paper {
   aspect-ratio: 210/297;
@@ -611,13 +605,15 @@ progress::-webkit-progress-value {
     font-weight: 480;
     font-size: clamp(15px, 1.26vw, 19px);
   }
-  aside .indicator {
-    background: var(--metal);
-    border-radius: 9px;
+  aside button {
+    color: #cfc8bc;
   }
-  aside [aria-current],
-  aside [aria-current] svg {
-    color: #231909;
+  aside .indicator {
+    background: var(--tint);
+  }
+  aside [aria-current] {
+    color: #ffe4a6;
+    font-weight: 620;
   }
   nav {
     display: none;
@@ -658,10 +654,7 @@ progress::-webkit-progress-value {
   position: relative;
 }
 [role="switch"].active {
-  background-color: #352a17aa;
-  box-shadow:
-    0 0 26px #e8b34e3d,
-    inset 0 0 30px #e6b9561f;
+  background-color: #7d6534;
 }
 .card:has(> .digits) {
   gap: 16px;
@@ -728,7 +721,7 @@ button {
     padding-inline: calc(28px + var(--safe-side));
   }
   nav {
-    inset-inline: max(4%, calc(50% - 260px));
+    padding-inline: max(8px, calc(50% - 300px));
   }
 }
 /* Pantallas táctiles: sin zoom automático de iPadOS al escribir. */
@@ -738,4 +731,13 @@ button {
   select {
     font-size: 16px;
   }
+}
+::selection {
+  background: #c81e2b;
+  color: #fff;
+}
+:root {
+  scrollbar-color: #4a433a transparent;
+  scrollbar-width: thin;
+  caret-color: var(--gold);
 }

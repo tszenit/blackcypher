@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { animate, useReducedMotion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
 import { Button, Modal } from "./ui/base";
 import { getConfig, pesos, useConfig, type Config } from "./service";
 
@@ -87,11 +86,9 @@ function Particles({ mode }: { mode: string }) {
 export function Frame({ children }: { children: ReactNode }) {
   const theme = useConfig((s) => s.config?.theme ?? "");
   return (
-    <section className="conic">
-      <div className="foil">
-        <Particles mode={(seasons[theme] ?? seasons[""])[1]} />
-        {children}
-      </div>
+    <section className="scene">
+      <Particles mode={(seasons[theme] ?? seasons[""])[1]} />
+      {children}
     </section>
   );
 }
@@ -130,13 +127,14 @@ function Countdown({ promo }: { promo: Promo }) {
   ];
   return (
     <div className="countdown">
-      <div className="row">
-        <span>Se termina en</span>
-        <span className="tag gold-tag">
-          {offer(promo)}
-          <span className="max-sm:hidden"> · {promo.name}</span>
-        </span>
-      </div>
+      <b className="offer">
+        {offer(promo)} · {promo.name}
+      </b>
+      <p>
+        {promo.type !== "none" &&
+          scope(promo)[0].toUpperCase() + scope(promo).slice(1) + ". "}
+        Se termina en:
+      </p>
       <div className="clock" role="timer" aria-label="Tiempo restante">
         {parts.map(([n, unit]) => (
           <div key={unit}>
@@ -178,17 +176,6 @@ export function Hero() {
     <Frame>
       <div className="hero">
         <div className="stack">
-          <div className="flex flex-wrap gap-2">
-            <span className="tag red-tag">
-              <i className="dot" />
-              {promo?.name ?? "Casos de ficción"}
-            </span>
-            {promo && promo.type !== "none" && (
-              <span className="tag gold-tag">
-                {offer(promo)} {scope(promo)}
-              </span>
-            )}
-          </div>
           <h1>{(seasons[config?.theme ?? ""] ?? seasons[""])[0]}</h1>
           <p>
             {config?.banner ||
@@ -204,7 +191,6 @@ export function Hero() {
               }
             >
               Elegir un caso
-              <ArrowRight size={18} />
             </Button>
             <Button onClick={() => explain(true)}>¿Cómo se juega?</Button>
           </div>
@@ -255,7 +241,7 @@ export function Money({ value }: { value: number }) {
     return () => run.stop();
   }, [value, reduce]);
   return (
-    <b ref={ref} className="money metal">
+    <b ref={ref} className="money">
       {pesos(value)}
     </b>
   );

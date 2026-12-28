@@ -519,6 +519,11 @@ try {
     await page.getByRole("heading", { name: "Mis casos" }).waitFor();
     await page.goto(url + "/panel");
     await page.getByText("Para abrir la tienda").waitFor();
+    assert.equal(
+      await page.locator(".tabs").evaluate((e) => getComputedStyle(e).display),
+      "flex",
+      "la página aparte carga todos sus estilos",
+    );
     for (const tab of [
       "Resumen",
       "Casos",

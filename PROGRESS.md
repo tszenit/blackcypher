@@ -56,3 +56,11 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Administración se compila aparte y el servidor la entrega en /panel solo a la sesión del propietario. Para el resto responde 404, igual que una ruta inexistente, incluidos sus archivos y sus acciones de la API.
 - La app, el HTML portátil y las apps nativas no contienen el panel, enlaces ni menciones. El perfil ya no informa quién es propietario.
 - El recorrido para clientes tampoco lo incluye. Black-Cypher-panel.html reúne ambas aplicaciones para la revisión del dueño.
+
+## Hito 19 · Diseño sin rasgos de plantilla (28-12-2026)
+
+- Botón principal carmesí a negro con filo encendido, sin borde rosado, destello ni flecha. Es el único elemento con brillo.
+- Barra inferior acoplada, con una línea en la sección abierta en lugar del recuadro que chocaba con la curva. Pestañas del caso con la misma señal.
+- Se quitaron contornos dorados, borde giratorio, inclinación 3D, cuadrículas, cápsulas, rótulos y cajas anidadas. Los sobres ocupan el ancho de la ficha. El oro es plano.
+- Las temporadas conservan título, colores y partículas. El aviso de la promoción aparece solo en Mis Casos.
+- Verificado con las cuatro suites y capturas a 390 y 1280 px. Sin probar en equipos físicos.

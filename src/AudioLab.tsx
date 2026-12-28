@@ -258,9 +258,7 @@ export function AudioLab() {
             >
               <AudioLines size={19} />
               {t.name}
-              {t.reverse && (
-                <span className="badge primary ml-auto">CORRUPTO</span>
-              )}
+              {t.reverse && <small className="off ml-auto">Dañado</small>}
             </Button>
           ))}
           <input
@@ -282,8 +280,8 @@ export function AudioLab() {
         </section>
       </div>
       <section className="card stack">
-        <h2>Novedades y Transcripción</h2>
-        <div className="card center">
+        <h2>Transcripción</h2>
+        <div className="center">
           <div className="meter">
             {Array.from({ length: 30 }, (_, i) => (
               <i
@@ -306,7 +304,7 @@ export function AudioLab() {
         {clue && complete ? (
           <>
             <b className="accent">Transcripción completa</b>
-            <section className="card active stack">
+            <section className="stack">
               <h3 className="accent">Encontraste una pista</h3>
               <code>{clue}</code>
             </section>
@@ -320,7 +318,7 @@ export function AudioLab() {
           <p>
             {track.file
               ? "Archivo local · Solo reproducción."
-              : "Prueba la reversa en el audio corrupto para recuperar el mensaje."}
+              : "Prueba la reversa en el audio dañado para recuperar el mensaje."}
           </p>
         )}
       </section>

@@ -116,7 +116,7 @@ export function Account() {
         <div>
           <h2>{user.name}</h2>
           <p>{user.email}</p>
-          <small className="badge mt-2">
+          <small className="badge">
             {online ? "Cuenta conectada" : "Cuenta local"}
           </small>
           <code className="block mt-2">{user.id}</code>

@@ -122,7 +122,7 @@ export function Terminal() {
       <div className="stack">
         <div className="card row">
           <h2>Conexión remota</h2>
-          <span className="badge gold">CONECTADO</span>
+          <span className="badge gold">Conectado</span>
         </div>
         <div className="feeds grow">
           {c.cameras!.map((cam) => (

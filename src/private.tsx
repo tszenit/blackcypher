@@ -4,6 +4,7 @@ import { MotionConfig } from "framer-motion";
 import "./styles/fonts";
 import "./styles/theme.css";
 import "./styles/studio.css";
+import "./styles/case.css";
 import { Panel } from "./Panel";
 import { getConfig } from "./service";
 import { BlackCypherLogo } from "./ui/base";
