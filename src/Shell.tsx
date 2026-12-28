@@ -1,3 +1,4 @@
+import { Dossier } from "./Dossier";
 import { Investigation } from "./Investigation";
 import { CaseLaunchOverlay } from "./Launch";
 import { AnimatePresence, LayoutGroup } from "framer-motion";
@@ -66,6 +67,8 @@ export function Shell() {
   const { c, r: record, go } = useCase();
   const r = c?.id === id ? record : undefined;
   const sections = c?.id === id && r ? sectionsOf(c) : [];
+  if (c?.dossier && r && c.id === id)
+    if (page === "Respaldo PDF" || page === "Expediente") return <Dossier />;
   const playing = sections.some((x) => pageOf(x) === page);
   const back = "Mis Casos";
   function item([t, Icon, title, short]: Item, mobile = false) {

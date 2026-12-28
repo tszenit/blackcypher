@@ -705,3 +705,20 @@ body::after {
     transform: none;
   }
 }
+.upload {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--control);
+  background: var(--tint);
+  cursor: pointer;
+}
+.upload:focus-within {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+summary.accent {
+  cursor: pointer;
+  font-weight: 600;
+}

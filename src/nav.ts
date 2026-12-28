@@ -1,6 +1,11 @@
 import { useStore } from "./store";
 import { create } from "zustand";
-import { catalog, sectionsOf, type Section } from "./data/caseSchema";
+import {
+  catalog,
+  sectionsOf,
+  type CaseSchema,
+  type Section,
+} from "./data/caseSchema";
 import { useAccount, type RecordData } from "./store";
 // Solo la sección Documentos puede repetirse, por eso se distingue por su título.
 export const pageOf = (s: Section) =>
@@ -11,7 +16,11 @@ export type Page =
   | "Amigos"
   | "Catálogo"
   | "Mi Cuenta"
-  | "Respaldo PDF";
+  | "Respaldo PDF"
+  | "Expediente";
+// Un expediente continuo no tiene secciones: todo ocurre en una sola pantalla.
+export const firstPage = (c: CaseSchema): Page =>
+  c.dossier ? "Expediente" : pageOf(sectionsOf(c)[0]);
 type Nav = {
   page: Page;
   id: string;
@@ -43,8 +52,8 @@ export function useCase() {
   }
   function enter() {
     patch({ started: true });
-    useNav.setState({ launch: true });
-    go(pageOf(sectionsOf(c)[0]));
+    if (!c.dossier) useNav.setState({ launch: true });
+    go(firstPage(c));
   }
   function find(key: string) {
     const current = useStore.getState().accounts[user.email]?.cases[id];

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { pbkdf2Async } from "@noble/hashes/pbkdf2.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { online, request, type Profile } from "./service";
-import { replaceCatalog, type CaseSchema } from "./data/caseSchema";
+import { catalog, replaceCatalog, type CaseSchema } from "./data/caseSchema";
 export type Lock = { fails: number; until: number };
 export type RecordData = {
   amount: number;
@@ -133,6 +133,10 @@ export async function loadCatalog() {
   const list = await request<CaseSchema[]>("catalog");
   if (email !== useStore.getState().current) return;
   replaceCatalog(list);
+  useStore.setState((s) => ({ version: s.version + 1 }));
+}
+export function updateCase(id: string, change: Partial<CaseSchema>) {
+  replaceCatalog(catalog.map((c) => (c.id === id ? { ...c, ...change } : c)));
   useStore.setState((s) => ({ version: s.version + 1 }));
 }
 export async function connect(profile: Profile) {

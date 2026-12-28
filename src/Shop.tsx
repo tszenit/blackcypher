@@ -6,16 +6,10 @@ import {
   ArrowRight,
   FolderOpen,
 } from "lucide-react";
-import {
-  catalog,
-  label,
-  sectionsOf,
-  type CaseSchema,
-  type Offer,
-} from "./data/caseSchema";
+import { catalog, label, type CaseSchema, type Offer } from "./data/caseSchema";
 import { BlackCypherLogo, Button } from "./ui/base";
 import { Frame, Hero, Money } from "./Hero";
-import { useCase, percent, useNav, pageOf } from "./nav";
+import { useCase, percent, useNav, firstPage } from "./nav";
 import { loadCatalog } from "./store";
 import { message, online, pesos, useConfig } from "./service";
 import { Checkout } from "./Checkout";
@@ -104,8 +98,8 @@ export function Shop({ library }: { library: boolean }) {
         },
       });
     if (record?.started) {
-      useNav.setState({ launch: true });
-      go(pageOf(sectionsOf(x)[0]), x.id);
+      if (!x.dossier) useNav.setState({ launch: true });
+      go(firstPage(x), x.id);
     } else go("Respaldo PDF", x.id);
   }
   const kits = !library && list.some((x) => x.kitPrice);
@@ -253,7 +247,7 @@ export function Shop({ library }: { library: boolean }) {
                     </small>
                   </div>
                   <p>{x.summary}</p>
-                  {item?.started && x.available && (
+                  {item?.started && x.available && !x.dossier && (
                     <progress
                       aria-label="Avance"
                       value={percent(item)}

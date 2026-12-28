@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 // Genera test-results/Black-Cypher-recorrido.html para revisar todas las pantallas sin servidor.
 // El expediente es efímero: vive solo en este archivo y nunca entra en la aplicación.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { schema } from "../server/schema.mjs";
 import { inline } from "../scripts/portable.mjs";
 import { inForce, priceOf } from "../server/commerce.mjs";
+import { dossier } from "./muestra.mjs";
 
 const evidence =
   "La cerradura del archivo se abrió a las 21:40 con la tarjeta del guardia, Iván Rojas. A esa hora él declaró estar en la entrada.";
@@ -142,7 +143,7 @@ const paid = schema.parse({
 });
 
 // Se ejecuta en el navegador y responde en memoria lo que respondería el servidor.
-function simulate(samples, priceOf, inForce, extend) {
+function simulate(samples, files, priceOf, inForce, rules, extend) {
   const user = {
     id: "BC-RECORRIDO",
     name: "Visita",
@@ -198,7 +199,16 @@ function simulate(samples, priceOf, inForce, extend) {
       },
     ],
   };
-  const owned = new Set();
+  const owned = new Set(),
+    opened = {};
+  const forPlayer = (c) =>
+    c.dossier
+      ? {
+          ...c,
+          dossier: rules.visible(c.dossier, (opened[c.id] ??= new Set())),
+          files: files[c.id] ?? {},
+        }
+      : c;
   const top = () => inForce(store.promos, Date.now()).find((p) => !p.coupon);
   const quote = (b) => {
     const c = rows.find((r) => r.data.id === b.id).data,
@@ -231,7 +241,7 @@ function simulate(samples, priceOf, inForce, extend) {
       rows
         .filter((r) => r.published)
         .map(({ data: c }) => ({
-          ...c,
+          ...forPlayer(c),
           hasCode: !!c.solution,
           available: !c.price || owned.has(c.id),
           offers: {
@@ -251,7 +261,11 @@ function simulate(samples, priceOf, inForce, extend) {
         })),
     config: () => ({
       ...store.settings,
-      version: JSON.stringify([top(), rows.map((r) => [r.published, r.data])]),
+      version: JSON.stringify([
+        top(),
+        rows.map((r) => [r.published, r.data]),
+        files,
+      ]),
       promo: top() ? { ...top(), some: top().cases.length > 0 } : null,
       theme: top()?.theme ?? "",
       banner: top()?.banner || store.settings.banner,
@@ -272,6 +286,19 @@ function simulate(samples, priceOf, inForce, extend) {
       fail(
         "En el recorrido no se paga. Usa el código PRUEB-A2345 en Mi Cuenta para abrir este caso.",
       ),
+    unlock(b) {
+      const { dossier } = rows.find((r) => r.data.id === b.id).data,
+        gate = rules.lock(dossier, opened[b.id], b.gate);
+      if (!gate) fail("Ese sistema no está disponible.");
+      if (!rules.opens(gate, b)) fail(gate.error);
+      opened[b.id].add(b.gate);
+      return { dossier: rules.visible(dossier, opened[b.id]) };
+    },
+    restart(b) {
+      const { dossier } = rows.find((r) => r.data.id === b.id).data;
+      opened[b.id] = new Set();
+      return { dossier: rules.visible(dossier, opened[b.id]) };
+    },
     verdict(b) {
       const c = rows.find((r) => r.data.id === b.id).data;
       if (c.trap && b.code === c.trap)
@@ -297,7 +324,7 @@ function simulate(samples, priceOf, inForce, extend) {
       return [...notes];
     },
   };
-  extend?.(actions, { rows, store, top, fail, now });
+  extend?.(actions, { rows, store, top, fail, now, files, rules });
   // Los visores restringidos bloquean el envío de formularios: el clic lo reemplaza.
   document.addEventListener("click", (e) => {
     const send = e.target.closest?.('button[type="submit"]');
@@ -310,6 +337,11 @@ function simulate(samples, priceOf, inForce, extend) {
   });
   const real = window.fetch.bind(window);
   window.fetch = async (url, options) => {
+    if (String(url).startsWith("/medios/") && actions.media) {
+      const [, , id, slot] = url.split("/");
+      actions.media(id, slot, options.body);
+      return new Response("true");
+    }
     if (!String(url).startsWith("/api/")) return real(url, options);
     try {
       const run = actions[String(url).slice(5)];
@@ -323,7 +355,7 @@ function simulate(samples, priceOf, inForce, extend) {
 }
 
 // Solo el archivo privado lleva el panel: el recorrido para clientes no lo contiene.
-function manage(actions, { rows, store, top, fail, now }) {
+function manage(actions, { rows, store, top, fail, now, files, rules }) {
   Object.assign(store, {
     orders: [
       {
@@ -366,6 +398,12 @@ function manage(actions, { rows, store, top, fail, now }) {
     })),
   });
   Object.assign(actions, {
+    media(id, slot, body) {
+      const list = (files[id] ??= {});
+      if (body)
+        list[slot] = { url: URL.createObjectURL(body), type: body.type };
+      else delete list[slot];
+    },
     panel(b) {
       const row = rows.find((r) => r.data.id === b.id),
         order = store.orders.find((o) => o.id === b.id);
@@ -411,7 +449,12 @@ function manage(actions, { rows, store, top, fail, now }) {
         rows.push({ data: b.data, published: false, revision: 1 });
       else if (b.op === "save") row.data = b.data;
       else if (b.op) row.published = b.op === "publish";
-      return rows.map((r) => ({ ...r }));
+      return rows.map((r) => ({
+        ...r,
+        files: rules
+          .slots(r.data)
+          .map((f) => ({ ...f, ...files[r.data.id]?.[f.slot] })),
+      }));
     },
   });
 }
@@ -440,13 +483,31 @@ function boot() {
   });
   show("panel-code");
 }
-const data = JSON.stringify([sample, paid]).replaceAll("<", "\\u003c");
+// El caso real, si está en este computador, solo entra al archivo privado.
+const real = "release/expediente-01.json",
+  { media = {}, ...own } = existsSync(real)
+    ? JSON.parse(readFileSync(real, "utf8"))
+    : {};
+const mine = own.id
+  ? [own, paid, { ...sample, id: "04" }]
+  : [sample, paid, dossier];
+const files = {
+  [own.id]: Object.fromEntries(
+    Object.entries(media).map(([slot, url]) => [
+      slot,
+      { url, type: url.slice(5, url.indexOf(";")) },
+    ]),
+  ),
+};
+const text = (x) => JSON.stringify(x).replaceAll("<", "\\u003c");
+// Las reglas del servidor se copian tal cual para que el recorrido responda igual.
+const rules = `(()=>{${readFileSync("server/dossier.mjs", "utf8").replaceAll("export ", "")};return{visible,lock,opens,slots}})()`;
 mkdirSync("test-results", { recursive: true });
-const start = (html, extend = "") =>
+const start = (html, cases, files, extend = "") =>
   html.replace(
     "<head>",
     () =>
-      `<head><meta name="bc-service" content="online"><script>(${simulate})(${data},${priceOf},${inForce}${extend})</script>`,
+      `<head><meta name="bc-service" content="online"><script>(${simulate})(${text(cases)},${text(files)},${priceOf},${inForce},${rules}${extend})</script>`,
   );
 const module = /<script type="module">([\s\S]*?)<\/script>/;
 const app = readFileSync("dist/Black-Cypher.html", "utf8"),
@@ -459,14 +520,22 @@ const both = app
       `<script type="text/plain" id="app-code">${app.match(module)[1]}</script><script type="text/plain" id="panel-code">${code}</script><script>(${boot})()</script></body>`,
   );
 for (const [name, html] of [
-  ["recorrido", start(app)],
-  ["panel", start(both, "," + manage)],
+  ["recorrido", start(app, [sample, paid, dossier], {})],
+  ["panel", start(both, mine, files, "," + manage)],
 ]) {
   const file = `test-results/Black-Cypher-${name}.html`;
   writeFileSync(file, html);
   console.log(file);
 }
-assert.ok(
-  !/Administraci|ropietari|panel\(b\)|admin\(b\)/.test(start(app)),
+assert.doesNotMatch(
+  readFileSync("test-results/Black-Cypher-recorrido.html", "utf8"),
+  /Administraci|ropietari|panel\(b\)|admin\(b\)/,
   "el recorrido no menciona el panel",
 );
+if (own.id)
+  assert.ok(
+    !readFileSync("test-results/Black-Cypher-recorrido.html", "utf8").includes(
+      own.title,
+    ),
+    "el caso real no sale del archivo privado",
+  );

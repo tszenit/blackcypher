@@ -14,7 +14,7 @@ Primero, en la raíz: `npm ci && npm run portable`. Después, en esta carpeta: `
 
 - El APK de esta carpeta usa la firma de depuración: sirve para probar, no para publicar. Para actualizar una instalación anterior se necesitan su mismo identificador y su clave original. Si no coinciden, Android la trata como otra aplicación o rechaza la actualización.
 - El `.exe` no está firmado. Windows SmartScreen puede mostrar un aviso la primera vez.
-- «Imprimir / Guardar PDF» usa `window.print()`, que no está disponible en la vista web de Android y necesita una integración nativa. No afecta al modo local, que no contiene expedientes.
+- «Imprimir o guardar en PDF» usa `window.print()` en Windows. Android y iOS abren la impresión del sistema con un puente propio (`MainActivity.java` y `SceneDelegate.swift`, llamados desde `src/print.ts`). Los paquetes anteriores al hito 20 no lo traen: hay que compilarlos de nuevo.
 - Las claves de firma quedan fuera del repositorio.
 
 ## Edición conectada

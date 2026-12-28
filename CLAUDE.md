@@ -11,7 +11,7 @@ Este repositorio contiene una aplicación en marcha. Continúa sobre el código 
 
 ## Puesta en marcha
 
-Trabaja en la carpeta que contiene este archivo y package.json. Usa Node.js 24 y npm. Instala con `npm ci` en una copia limpia. `npm run verify` compila el HTML y el servidor y ejecuta las cuatro suites. Si falta Chromium usa `npx playwright install chromium`. También se admite CHROME_PATH. Los puertos de prueba van del 39153 al 39157. Las pruebas usan SQLite temporal y escriben capturas en test-results/.
+Trabaja en la carpeta que contiene este archivo y package.json. Usa Node.js 24 y npm. Instala con `npm ci` en una copia limpia. `npm run verify` compila el HTML y el servidor y ejecuta las cinco suites. Si falta Chromium usa `npx playwright install chromium`. También se admite CHROME_PATH. Los puertos de prueba van del 39153 al 39158. Las pruebas usan SQLite temporal y escriben capturas en test-results/.
 
 - Para el producto completo ejecuta `npm run build` si falta dist y después `npm start`. Abre http://127.0.0.1:3180 exactamente. El servidor sirve dist e inyecta la marca de modo conectado. Vuelve a compilar y reinicia el servidor si modificas la aplicación.
 - Para trabajar en la interfaz local usa `npm run dev`. El HTML autónomo se genera con `npm run portable` en dist/Black-Cypher.html. Los empaquetadores nativos locales leen ese archivo. Vite vacía dist al compilar. Guarda los entregables fuera antes de reconstruir.
@@ -29,6 +29,8 @@ Trabaja en la carpeta que contiene este archivo y package.json. Usa Node.js 24 y
 | Servidor | server/index.mjs y server/schema.mjs. Node 24, SQLite, Zod, scrypt y cookies HttpOnly. El servidor conserva cuentas, sesiones, amistades, libreta compartida y catálogo |
 | Tienda | server/commerce.mjs (precios, Webpay Plus, Google, correo), src/Checkout.tsx, Panel.tsx y Legal.tsx. El servidor calcula el total y entrega; el contenido pagado no sale del servidor sin acceso. Las claves van solo en variables de entorno (DESPLIEGUE.md). Prueba con proveedores falsos en tests/tienda.mjs |
 | Autoría | src/Admin.tsx, data/caseSchema.ts y Shop.tsx. ID estable, borrador, validación, revisión, publicación y retirada. `sections` define las secciones de cada caso; sin ella se usan las cinco clásicas. Actualiza tipos, esquema y editor juntos |
+| Expediente continuo | Un caso con `dossier` no usa secciones: src/Dossier.tsx muestra los papeles del sobre, el cómic, la mesa de trabajo, los sistemas y los finales con su propio tema (styles/dossier.css, obsidiana y azul glacial, solo dentro de `.expediente`). server/dossier.mjs decide qué ve cada jugador: respuestas, sistemas y finales salen del servidor recién cuando se abren. Muestra en tests/muestra.mjs, prueba en tests/expediente.mjs |
+| Archivos de los casos | Todo objeto `{slot, kind, label}` es un lugar para subir audio, imagen o video desde el panel. `/medios/<caso>/<lugar>` los guarda en DATA_DIR/media y los entrega solo a quien ya puede verlos. Mientras falten, la app dice «Pronto subiremos…». src/print.ts pide la impresión al sistema en Android e iOS |
 | Investigación | src/Investigation.tsx, AudioLab.tsx, Terminal.tsx, Launch.tsx y Social.tsx. La red de amigos usa códigos y aceptación. La libreta por pareja requiere amistad y caso Cooperativo |
 | Distribución | scripts/portable.mjs, native/ (Electron para Windows, Capacitor para Android e iOS) y Dockerfile. scripts/studio.sh no se recuperó |
 
@@ -40,4 +42,4 @@ Trabaja en la carpeta que contiene este archivo y package.json. Usa Node.js 24 y
 4. Queda pendiente reproducir en Windows real el informe de que el instalador no abre y validar los instaladores en hardware. Los paquetes anteriores son previos al último arreglo del HTML. Reconstrúyelos desde las fuentes cuando el dueño lo solicite.
 5. Antes de un lanzamiento amplio hay que decidir la sincronización del progreso, verificación de correo, segundo factor del propietario, copias de seguridad, privacidad, alojamiento y firma de las aplicaciones. Los textos de src/Legal.tsx son un borrador que debe revisar un abogado. Si cambian de fondo, sube TERMS en server/commerce.mjs.
 
-Evita leer o compartir datos de private/, claves de firma, cookies, variables privadas o exportaciones reales de autor. Prueba con identidades y bases temporales. Las exportaciones JSON contienen las soluciones.
+Evita leer o compartir datos de private/, claves de firma, cookies, variables privadas o exportaciones reales de autor. Prueba con identidades y bases temporales. Las exportaciones JSON contienen las soluciones. El repositorio es público: la historia, las claves y las imágenes de un caso real nunca se suben; viven en release/ (ignorada por Git) y en la base del servidor.

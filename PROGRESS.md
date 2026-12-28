@@ -64,3 +64,12 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Se quitaron contornos dorados, borde giratorio, inclinación 3D, cuadrículas, cápsulas, rótulos y cajas anidadas. Los sobres ocupan el ancho de la ficha. El oro es plano.
 - Las temporadas conservan título, colores y partículas. El aviso de la promoción aparece solo en Mis Casos.
 - Verificado con las cuatro suites y capturas a 390 y 1280 px. Sin probar en equipos físicos.
+
+## Hito 20 · Expediente continuo y archivos desde el panel (28-12-2026)
+
+- Nuevo formato de caso según el HTML del dueño: obsidiana, plata y azul glacial, con títulos Playfair Display. Cómic de apertura con lluvia, mesa de tres columnas en computador, dos en tablet y barra inferior en teléfono. La tienda conserva Noir Corporativo.
+- Antes de abrir el caso se ven los papeles del sobre. Se imprimen o guardan en PDF uno a uno o todos juntos, cada uno en su hoja. Android e iOS abren la impresión del sistema mediante un puente nativo.
+- El informe final, las claves encadenadas, el PIN y el despacho se comprueban en el servidor. Las pistas de una etapa no viajan al teléfono hasta abrirla. «Reiniciar caso» borra lo abierto en el servidor y en el equipo.
+- El panel tiene un lugar por cada audio, imagen y video. Avisa cuántos faltan y advierte antes de publicar con archivos pendientes o precio $0. El JSON importado puede traer imágenes.
+- La historia real no está en el repositorio porque es público. Se importa desde un archivo privado.
+- Verificado con cinco suites, el caso real completo a 390, 820 y 1440 px, un PDF de nueve hojas y la compilación Java de Android. Sin probar en equipos físicos. El puente de iOS está escrito y falta compilarlo en un Mac.

@@ -9,8 +9,9 @@
     "preview": "vite preview",
     "test": "node tests/check.mjs",
     "test:owner": "node tests/owner.mjs",
+    "test:dossier": "node tests/expediente.mjs",
     "test:shop": "node tests/tienda.mjs",
-    "verify": "npm run portable && npm run bundle && npm test && npm run test:portable && npm run test:owner && npm run test:shop",
+    "verify": "npm run portable && npm run bundle && npm test && npm run test:portable && npm run test:owner && npm run test:shop && npm run test:dossier",
     "portable": "npm run build && node scripts/portable.mjs",
     "test:portable": "node tests/portable.mjs",
     "start": "node server/index.mjs",
@@ -19,6 +20,7 @@
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/playfair-display": "^6.0.1",
     "@fontsource-variable/plus-jakarta-sans": "^6.0.0",
     "@fontsource/caveat": "^6.0.0",
     "@noble/hashes": "^2.5.1",

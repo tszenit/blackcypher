@@ -2,9 +2,112 @@ import { useEffect, useState, useRef, type FormEvent } from "react";
 import { FileUp, Plus, Download } from "lucide-react";
 import { request, message } from "./service";
 import { Button, Modal } from "./ui/base";
-import { kinds, type CaseSchema, type Section } from "./data/caseSchema";
+import {
+  kinds,
+  type CaseSchema,
+  type Media,
+  type Section,
+} from "./data/caseSchema";
 
-type Row = { data: CaseSchema; published: boolean; revision: number };
+type Slot = Media & { url?: string };
+type Row = {
+  data: CaseSchema;
+  published: boolean;
+  revision: number;
+  files: Slot[];
+};
+const kindName = { audio: "Audio", image: "Imagen", video: "Video" };
+const accept = {
+  audio: "audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,.m4a",
+  image: "image/jpeg,image/png,image/webp",
+  // Una cámara también puede mostrar una imagen fija.
+  video: "video/mp4,video/webm,image/jpeg,image/png,image/webp",
+};
+async function store(id: string, slot: string, file?: Blob) {
+  let res: Response;
+  try {
+    res = await fetch("/medios/" + id + "/" + slot, {
+      method: file ? "PUT" : "DELETE",
+      headers: file ? { "Content-Type": file.type } : {},
+      body: file,
+    });
+  } catch {
+    throw Error("Se cortó la conexión. El archivo no se guardó.");
+  }
+  if (!res.ok) throw Error((await res.json()).error);
+}
+const missing = (row: Row) => row.files.filter((f) => !f.url).length;
+function Files({
+  row,
+  busy,
+  change,
+}: {
+  row: Row;
+  busy: boolean;
+  change: (slot: Slot, file?: File) => void;
+}) {
+  const left = missing(row);
+  return (
+    <details>
+      <summary className="accent">
+        Audios, imágenes y videos ·{" "}
+        {left ? (left === 1 ? "falta 1" : "faltan " + left) : "completo"}
+      </summary>
+      <div className="stack gap-3 mt-4">
+        <small>
+          Hasta 200 MB por archivo. Mientras falte uno, el caso dirá «Pronto
+          subiremos…» en su lugar.
+        </small>
+        {row.files.map((f) => (
+          <div className="row flex-wrap" key={f.slot}>
+            <span className="flex-1">
+              {f.label}
+              <small className="block">
+                {kindName[f.kind]} ·{" "}
+                {f.url ? (
+                  <a
+                    className="accent"
+                    href={f.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    ver archivo
+                  </a>
+                ) : (
+                  "pendiente"
+                )}
+              </small>
+            </span>
+            <label className="upload">
+              {f.url ? "Cambiar" : "Subir"}
+              <input
+                type="file"
+                className="sr-only"
+                aria-label={"Subir " + f.label}
+                accept={accept[f.kind]}
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) change(f, file);
+                }}
+              />
+            </label>
+            {f.url && (
+              <Button
+                disabled={busy}
+                aria-label={"Quitar " + f.label}
+                onClick={() => change(f)}
+              >
+                Quitar
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
 function exportFile(c: CaseSchema) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
@@ -165,16 +268,26 @@ export function Admin() {
     [source, choose] = useState<Row>(),
     [confirm, show] = useState<Row>();
   const input = useRef<HTMLInputElement>(null);
+  // Archivos que venían dentro del JSON importado; se guardan después del borrador.
+  const bundled = useRef<Record<string, string>>({});
   async function run(op?: string, row?: Row, data?: CaseSchema) {
     wait(true);
     tell("");
     try {
-      const next = await request<Row[]>("admin", {
+      let next = await request<Row[]>("admin", {
         op,
         id: row?.data.id,
         revision: row?.revision,
         data,
       });
+      const extra = Object.entries(op === "save" ? bundled.current : {});
+      if (data && extra.length) {
+        list(next);
+        for (const [slot, url] of extra)
+          await store(data.id, slot, await (await fetch(url)).blob());
+        next = await request<Row[]>("admin", {});
+      }
+      bundled.current = {};
       list(next);
       show(undefined);
       edit("");
@@ -190,6 +303,19 @@ export function Admin() {
       }
     } catch (e) {
       show(undefined);
+      tell(message(e));
+    } finally {
+      wait(false);
+    }
+  }
+  async function change(row: Row, slot: Slot, file?: File) {
+    wait(true);
+    tell(file ? "Subiendo «" + slot.label + "»…" : "");
+    try {
+      await store(row.data.id, slot.slot, file);
+      list(await request<Row[]>("admin", {}));
+      tell("«" + slot.label + (file ? "» ya está en el caso." : "» se quitó."));
+    } catch (e) {
       tell(message(e));
     } finally {
       wait(false);
@@ -223,6 +349,7 @@ export function Admin() {
               className="primary"
               onClick={() => {
                 edit("new");
+                bundled.current = {};
                 tell("");
               }}
             >
@@ -244,10 +371,12 @@ export function Admin() {
                 const file = e.target.files?.[0];
                 e.target.value = "";
                 if (!file) return;
-                if (file.size > 3900000)
-                  return tell("El archivo supera 3,9 MB.");
+                if (file.size > 40000000)
+                  return tell("El archivo supera 40 MB.");
                 try {
-                  write(JSON.stringify(JSON.parse(await file.text()), null, 2));
+                  const { media = {}, ...data } = JSON.parse(await file.text());
+                  bundled.current = media;
+                  write(JSON.stringify(data, null, 2));
                   edit("json");
                   tell("");
                 } catch {
@@ -468,6 +597,13 @@ export function Admin() {
               </span>
             </div>
             <p>{row.data.summary}</p>
+            {!!row.files.length && (
+              <Files
+                row={row}
+                busy={busy}
+                change={(slot, file) => change(row, slot, file)}
+              />
+            )}
             <div className="flex gap-3 flex-wrap">
               <Button
                 disabled={busy}
@@ -481,6 +617,7 @@ export function Admin() {
                   disabled={busy}
                   onClick={() => {
                     choose(row);
+                    bundled.current = {};
                     write(JSON.stringify(row.data, null, 2));
                     edit("json");
                     tell("");
@@ -508,6 +645,18 @@ export function Admin() {
                 confirm.data.title +
                 "»."}
           </p>
+          {!confirm.published && !!missing(confirm) && (
+            <p className="mt-3">
+              Faltan archivos por subir: {missing(confirm)}. Los jugadores verán
+              un aviso en su lugar.
+            </p>
+          )}
+          {!confirm.published && !confirm.data.price && (
+            <p className="mt-3">
+              Su precio digital es $0: cualquiera podrá abrirlo gratis. Cámbialo
+              antes en Precios si quieres venderlo.
+            </p>
+          )}
           <Button
             disabled={busy}
             className="primary mt-5 w-full"

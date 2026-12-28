@@ -50,6 +50,7 @@ docker exec -it blackcypher node server.mjs owner
 
 ## Operación y límites
 
+- Los audios, imágenes y videos de los casos se guardan en `DATA_DIR/media`, junto a la base. Necesitan espacio en el volumen y deben ir en las mismas copias. Si usas un proxy, permite cuerpos de hasta 200 MB en `/medios/`.
 - Haz copias cifradas del volumen completo con la aplicación detenida o usa la función de copias consistentes de SQLite. Prueba una restauración antes de actualizar. Conserva el volumen entre versiones y protege las copias y los JSON de autor.
 - Las sesiones duran siete días. El servidor usa scrypt, cookies HttpOnly y Secure en HTTPS, verificación del origen, límites de solicitudes y control de acceso en cada operación administrativa. Limita también el acceso en el proxy. No registres contraseñas ni cookies.
 - Los avisos explícitos de contraseña incorrecta o correo repetido permiten inferir si una dirección está registrada. Antes de una apertura pública revisa ese riesgo, incorpora verificación y recuperación de correo, segundo factor administrativo, privacidad y condiciones de uso, monitorización y pruebas de restauración.

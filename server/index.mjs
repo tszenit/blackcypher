@@ -2,7 +2,15 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { createServer } from "node:http";
-import { mkdirSync, readFileSync } from "node:fs";
+import {
+  createReadStream,
+  createWriteStream,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
+import { pipeline } from "node:stream/promises";
 import { resolve, extname } from "node:path";
 import {
   schema,
@@ -25,9 +33,10 @@ import {
   google,
   sign,
 } from "./commerce.mjs";
+import { visible, lock, opens, slots } from "./dossier.mjs";
 
 const root = resolve(process.env.DATA_DIR || "private");
-mkdirSync(root, { recursive: true, mode: 0o700 });
+mkdirSync(resolve(root, "media"), { recursive: true, mode: 0o700 });
 const db = new DatabaseSync(resolve(root, "blackcypher.sqlite"));
 db.exec(`
  PRAGMA foreign_keys=ON;
@@ -39,6 +48,8 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS links(a TEXT REFERENCES users ON DELETE CASCADE,b TEXT REFERENCES users ON DELETE CASCADE,sender TEXT NOT NULL,accepted INTEGER DEFAULT 0,PRIMARY KEY(a,b));
  CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY,content TEXT NOT NULL,published INTEGER DEFAULT 0,revision INTEGER DEFAULT 1);
  CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,a TEXT,b TEXT,author TEXT,caseid TEXT REFERENCES cases ON DELETE CASCADE,body TEXT,FOREIGN KEY(a,b) REFERENCES links ON DELETE CASCADE);
+ CREATE TABLE IF NOT EXISTS opened(uid TEXT REFERENCES users ON DELETE CASCADE,caseid TEXT REFERENCES cases ON DELETE CASCADE,gate TEXT NOT NULL,PRIMARY KEY(uid,caseid,gate));
+ CREATE TABLE IF NOT EXISTS files(caseid TEXT REFERENCES cases ON DELETE CASCADE,slot TEXT NOT NULL,type TEXT NOT NULL,size INTEGER NOT NULL,stamp INTEGER NOT NULL,PRIMARY KEY(caseid,slot));
  CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS resets(token TEXT PRIMARY KEY,uid TEXT REFERENCES users ON DELETE CASCADE,expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,uid TEXT REFERENCES users ON DELETE SET NULL,email TEXT NOT NULL,caseid TEXT NOT NULL,title TEXT NOT NULL,kind TEXT NOT NULL,amount INTEGER NOT NULL,promo TEXT NOT NULL DEFAULT '',method TEXT NOT NULL,status TEXT NOT NULL,token TEXT UNIQUE,auth TEXT,shipping TEXT,delivery TEXT NOT NULL DEFAULT '',tracking TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL,paid INTEGER);
@@ -357,9 +368,44 @@ function catalogFor(uid) {
       };
       // Sin acceso solo viaja la ficha. El contenido pagado nunca sale del servidor.
       return available
-        ? { ...c, ...card, hasCode: !!solution, available }
+        ? {
+            ...forPlayer(uid, c),
+            ...card,
+            hasCode: !!solution,
+            available,
+          }
         : { ...card, available };
     });
+}
+const openedBy = (uid, id) =>
+  new Set(
+    all("SELECT gate FROM opened WHERE uid=? AND caseid=?", uid, id).map(
+      (x) => x.gate,
+    ),
+  );
+const filesOf = (id) =>
+  Object.fromEntries(
+    all("SELECT * FROM files WHERE caseid=?", id).map((f) => [
+      f.slot,
+      {
+        url: "/medios/" + id + "/" + f.slot + "?v=" + f.stamp,
+        type: f.type,
+      },
+    ]),
+  );
+// Deja en el caso solo lo que el jugador ya abrió, con los archivos que puede pedir.
+function forPlayer(uid, c) {
+  if (!c.dossier) return c;
+  const seen = { ...c, dossier: visible(c.dossier, openedBy(uid, c.id)) };
+  const ready = filesOf(c.id);
+  return {
+    ...seen,
+    files: Object.fromEntries(
+      slots(seen)
+        .filter((x) => ready[x.slot])
+        .map((x) => [x.slot, ready[x.slot]]),
+    ),
+  };
 }
 function openCase(uid, id) {
   const row = one("SELECT * FROM cases WHERE id=?", String(id));
@@ -908,9 +954,26 @@ async function api(action, req, res, b, ip) {
     run("UPDATE orders SET token=? WHERE id=?", t.token, id);
     return { url: t.url, token: t.token };
   }
+  if (action === "unlock" || action === "restart") {
+    const c = openCase(uid, b.id);
+    requireThat(c.dossier, "Este caso no tiene esa sección.", 404);
+    if (action === "restart")
+      run("DELETE FROM opened WHERE uid=? AND caseid=?", uid, c.id);
+    else {
+      const gate = String(b.gate),
+        found = lock(c.dossier, openedBy(uid, c.id), gate);
+      requireThat(found, "Ese sistema no está disponible.", 404);
+      limit("gate:" + [uid, c.id, gate], found.tries ?? 10);
+      requireThat(opens(found, b), found.error);
+      run("INSERT OR IGNORE INTO opened VALUES(?,?,?)", uid, c.id, gate);
+    }
+    const { dossier, files } = forPlayer(uid, c);
+    return { dossier, files };
+  }
   if (action === "verdict" || action === "notes") {
     const c = openCase(uid, b.id);
     if (action === "verdict") {
+      requireThat(!c.dossier, "Este caso se cierra con su informe final.");
       limit("verdict:" + uid, 10);
       if (c.trap && b.code === c.trap)
         return { outcome: "trap", text: c.falseEnding };
@@ -1014,11 +1077,16 @@ async function api(action, req, res, b, ip) {
         409,
       );
     }
-    return all("SELECT * FROM cases ORDER BY id").map((x) => ({
-      data: JSON.parse(x.content),
-      published: !!x.published,
-      revision: x.revision,
-    }));
+    return all("SELECT * FROM cases ORDER BY id").map((x) => {
+      const data = JSON.parse(x.content),
+        ready = filesOf(x.id);
+      return {
+        data,
+        published: !!x.published,
+        revision: x.revision,
+        files: slots(data).map((f) => ({ ...f, ...ready[f.slot] })),
+      };
+    });
   }
   requireThat(false, "Ruta no disponible.", 404);
 }
@@ -1156,6 +1224,125 @@ function googleUser(g) {
     );
   return one("SELECT * FROM users WHERE google=?", g.id);
 }
+// Cada archivo vive en DATA_DIR/media con un nombre derivado del caso y su lugar.
+const uploads = {
+  "image/jpeg": "image",
+  "image/png": "image",
+  "image/webp": "image",
+  "audio/mpeg": "audio",
+  "audio/wav": "audio",
+  "audio/x-wav": "audio",
+  "audio/ogg": "audio",
+  "audio/mp4": "audio",
+  "audio/x-m4a": "audio",
+  "video/mp4": "video",
+  "video/webm": "video",
+};
+const largest = 200 * 1024 * 1024;
+async function media(req, res, path) {
+  const [, id, slot] =
+    /^\/medios\/([\w-]{1,24})\/([\w-]{1,24})$/.exec(path) ?? [];
+  const user = one(
+    "SELECT u.* FROM users u JOIN sessions s ON u.id=s.uid WHERE s.token=? AND s.expires>?",
+    session(req),
+    Date.now(),
+  );
+  const missing = "Recurso no disponible.";
+  requireThat(id && user, missing, 404);
+  const file = resolve(root, "media", encode(id + "/" + slot));
+  if (req.method === "PUT" || req.method === "DELETE") {
+    requireThat(user.owner === 1, missing, 404);
+    requireThat(
+      req.headers.origin === origin,
+      "Se requiere el origen autorizado.",
+      403,
+    );
+    const row = one("SELECT content FROM cases WHERE id=?", id);
+    const place =
+      row && slots(JSON.parse(row.content)).find((x) => x.slot === slot);
+    requireThat(place, "El caso no tiene un lugar para ese archivo.", 404);
+    if (req.method === "DELETE") {
+      run("DELETE FROM files WHERE caseid=? AND slot=?", id, slot);
+      rmSync(file, { force: true });
+    } else {
+      const type = req.headers["content-type"] ?? "",
+        kind = uploads[type];
+      // Una cámara de seguridad también puede ser una imagen fija.
+      requireThat(
+        kind === place.kind || (kind === "image" && place.kind === "video"),
+        "Ese formato no sirve aquí. Usa JPG, PNG, WebP, MP3, WAV, OGG, M4A, MP4 o WebM.",
+        415,
+      );
+      let size = 0;
+      const partial = file + "." + random(4);
+      try {
+        await pipeline(
+          req,
+          async function* (parts) {
+            for await (const part of parts) {
+              size += part.length;
+              requireThat(size <= largest, "El archivo supera 200 MB.", 413);
+              yield part;
+            }
+          },
+          createWriteStream(partial, { mode: 0o600 }),
+        );
+        requireThat(size, "El archivo está vacío.");
+        renameSync(partial, file);
+      } catch (error) {
+        rmSync(partial, { force: true });
+        throw error;
+      }
+      run(
+        "INSERT INTO files VALUES(?,?,?,?,?) ON CONFLICT(caseid,slot) DO UPDATE SET type=excluded.type,size=excluded.size,stamp=excluded.stamp",
+        id,
+        slot,
+        type,
+        size,
+        Date.now(),
+      );
+    }
+    // Así quienes tienen la app abierta reciben el cambio.
+    run("UPDATE cases SET revision=revision+1 WHERE id=?", id);
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.end("true");
+    return;
+  }
+  requireThat(["GET", "HEAD"].includes(req.method), "Método incorrecto.", 405);
+  const f = one("SELECT * FROM files WHERE caseid=? AND slot=?", id, slot);
+  requireThat(f, missing, 404);
+  if (!user.owner)
+    requireThat(
+      slots(forPlayer(user.id, openCase(user.id, id))).some(
+        (x) => x.slot === slot,
+      ),
+      missing,
+      404,
+    );
+  res.setHeader("Content-Type", f.type);
+  res.setHeader("Cache-Control", "private, max-age=86400");
+  res.setHeader("Accept-Ranges", "bytes");
+  // iPhone solo reproduce audio y video si el servidor responde por tramos.
+  const [, from, to] =
+    /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "") ?? [];
+  let start = 0,
+    end = f.size - 1;
+  if (from || to) {
+    start = from ? Number(from) : Math.max(0, f.size - Number(to));
+    if (from && to) end = Math.min(end, Number(to));
+    if (start > end) {
+      res.setHeader("Content-Range", "bytes */" + f.size);
+      requireThat(false, missing, 416);
+    }
+    res.statusCode = 206;
+    res.setHeader("Content-Range", `bytes ${start}-${end}/${f.size}`);
+  }
+  res.setHeader("Content-Length", end - start + 1);
+  if (req.method === "HEAD") return void res.end();
+  await pipeline(createReadStream(file, { start, end }), res).catch(() =>
+    res.destroy(),
+  );
+}
 createServer(async (req, res) => {
   if (secure) res.setHeader("Strict-Transport-Security", "max-age=31536000");
   res.setHeader("Cache-Control", "no-store");
@@ -1163,7 +1350,7 @@ createServer(async (req, res) => {
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' " +
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' " +
       (process.env.WEBPAY_URL ||
         "https://webpay3g.transbank.cl https://webpay3gint.transbank.cl"),
   );
@@ -1204,6 +1391,10 @@ createServer(async (req, res) => {
       const result = await api(action, req, res, data, ip);
       res.end(JSON.stringify(result));
       return;
+    }
+    if (path.startsWith("/medios/")) {
+      limit("global:" + ip, 1200);
+      return await media(req, res, path);
     }
     if (await visit(req, res, url, ip)) return;
     requireThat(

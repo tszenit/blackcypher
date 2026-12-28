@@ -16,6 +16,7 @@ import { Button, Password, Modal } from "./ui/base";
 import { useAccount, manage, loadCatalog } from "./store";
 import { online, request, message, pesos, type Profile } from "./service";
 import { LegalLinks } from "./Legal";
+import { printPage } from "./print";
 import { useCase, useNav } from "./nav";
 import { label } from "./data/caseSchema";
 
@@ -331,10 +332,7 @@ export function Backup() {
             )}
             {doc.text}
           </article>
-          <Button
-            className="primary mt-4 w-full"
-            onClick={() => window.print()}
-          >
+          <Button className="primary mt-4 w-full" onClick={printPage}>
             Imprimir / Guardar PDF
           </Button>
         </Modal>
