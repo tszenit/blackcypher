@@ -22,7 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Button, Change, Modal } from "./ui/base";
+import { BlackCypherLogo, Button, Change, Modal } from "./ui/base";
 import { stage, useCase, useNav } from "./nav";
 import { label } from "./data/caseSchema";
 import type { Dossier as Data, Ending, Hint } from "./data/caseSchema";
@@ -157,13 +157,33 @@ function Sheets({ items }: { items: Item[] }) {
   return (
     <div className="sheets">
       {items.map((x) => (
-        <article className="paper sheet" key={x.id}>
-          <div className="line">
+        // El poema es una hoja suelta: no lleva membrete, timbre ni notas.
+        <article
+          className="paper sheet"
+          key={x.id}
+          data-loose={x.blocks.some((b) => b.type === "verse")}
+        >
+          <div className="letterhead">
+            <BlackCypherLogo size={34} />
             <b>Black Cypher</b>
-            <span>{label(c)}</span>
+            <span className="stamp">
+              {x.blocks.some((b) => b.type === "table" || b.type === "plan")
+                ? "Confidencial"
+                : "Copia física"}
+            </span>
           </div>
-          <h2 className="serif">{x.title}</h2>
+          <h2>{x.title}</h2>
+          <div className="docket">
+            <b>{label(c)}</b>
+            <span>{x.about}</span>
+          </div>
           <Blocks blocks={x.blocks} paper />
+          <div className="jot">
+            <b>Notas de investigación</b>
+            {Array.from({ length: 24 }, (_, i) => (
+              <i key={i} />
+            ))}
+          </div>
         </article>
       ))}
     </div>
@@ -189,15 +209,16 @@ function Papers() {
       </div>
       <div className="papers-list">
         <div className="line">
-          <h2>Los papeles del sobre</h2>
+          <h2>Expediente para imprimir</h2>
           <Button onClick={() => show(papers)}>
             <Printer size={17} />
             Imprimir todos
           </Button>
         </div>
         <p>
-          Son los mismos que llegan a tu casa. Puedes leerlos aquí, imprimirlos
-          o guardarlos en PDF. También estarán dentro del caso.
+          Imprímelo antes de empezar si quieres tener los papeles en mano, o
+          guárdalo en PDF. Son los mismos del sobre y también están dentro del
+          caso.
         </p>
         <ul>
           {papers.map((x) => (

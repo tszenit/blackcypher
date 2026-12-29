@@ -273,7 +273,7 @@ export function Cinema({ close, hold }: { close: () => void; hold: boolean }) {
                   autoFocus
                   onClick={() => (last ? close() : cut(at + 1))}
                 >
-                  {last ? "Abrir expediente" : "Siguiente"}
+                  {last ? "Empezar a investigar" : "Siguiente"}
                 </Button>
               </span>
             </div>

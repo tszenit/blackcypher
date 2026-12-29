@@ -1,33 +1,73 @@
-.codecard {
-  max-width: 105mm;
+.leaflet {
+  width: min(105mm, 100%);
   margin: auto;
-  padding: 10mm;
-  background: #fff;
-  color: #171717;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.leaflet .face {
+  position: relative;
+  aspect-ratio: 105/74;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 9%;
   text-align: center;
+  container-type: inline-size;
 }
-.codecard :is(strong, h2, p, b, li, small) {
+.leaflet .front {
+  background: #111112;
+}
+.leaflet .front::after {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border: 1px solid #b8935a;
+  border-radius: 8px;
+}
+.leaflet .front :is(strong, span, b) {
+  color: #d1a765;
+}
+.leaflet strong {
+  letter-spacing: 0.08em;
+}
+.leaflet .front strong {
+  font-size: 7.4cqw;
+  font-weight: 760;
+  margin-top: 2cqw;
+}
+.leaflet .front span {
+  font-size: 4.4cqw;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 4cqw;
+}
+.leaflet .front b {
+  font-size: 11cqw;
+  font-weight: 780;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.leaflet .back {
+  background: #f6f2e9;
+  border-top: 1px dashed #17171759;
+}
+.leaflet .back :is(strong, li, small) {
   color: #171717;
 }
-.codecard strong {
-  letter-spacing: 0.2em;
+.leaflet .back strong {
+  font-size: 5.4cqw;
 }
-.codecard h2 {
-  margin: 5mm 0;
-}
-.codecard b {
-  display: block;
-  margin: 4mm 0 6mm;
-  font:
-    700 15mm/1 "JetBrains Mono",
-    monospace;
-  letter-spacing: 0.12em;
-}
-.codecard ol {
-  padding-left: 5mm;
-  margin-bottom: 5mm;
+.leaflet ol {
   list-style: decimal;
   text-align: left;
+  padding-left: 5cqw;
+  margin: 5cqw 0;
+  font-size: 4.2cqw;
+  line-height: 1.5;
+}
+.leaflet small {
+  font-size: 3.6cqw;
 }
 .cardprint {
   display: none;
@@ -43,5 +83,6 @@
   }
   body > .cardprint {
     display: block;
+    padding-top: 15mm;
   }
 }

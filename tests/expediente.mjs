@@ -301,11 +301,11 @@ try {
       await page.getByLabel(/Tengo 14 años/).check();
       await button(page, "Crear mi cuenta").click();
       await button(page, "Catálogo").first().click();
-      await button(page, "Ver los papeles").click();
+      await button(page, "Ver expediente").click();
 
       // Papeles del sobre antes de abrir el caso
       await page
-        .getByRole("heading", { name: "Los papeles del sobre" })
+        .getByRole("heading", { name: "Expediente para imprimir" })
         .waitFor();
       await shot("papeles");
       await page.evaluate(
@@ -366,7 +366,7 @@ try {
         .getByText("Llega un sobre con el registro de la noche.")
         .waitFor({ timeout: 6000 });
       await page.getByText("Pronto subiremos esta imagen.").first().waitFor();
-      await button(page, "Abrir expediente").click();
+      await button(page, "Empezar a investigar").click();
 
       const file = async (name) => {
         const list = button(page, "Expediente");

@@ -86,6 +86,18 @@ db.exec(`
       .some((c) => c.name === "receipt")
   )
     db.exec("ALTER TABLE orders ADD COLUMN receipt TEXT");
+  if (
+    !db
+      .prepare("PRAGMA table_info(codes)")
+      .all()
+      .some((c) => c.name === "owner")
+  )
+    db.exec(
+      "ALTER TABLE codes ADD COLUMN owner TEXT; ALTER TABLE codes ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+    );
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS one_code ON codes(owner,caseid) WHERE active=0; CREATE INDEX IF NOT EXISTS by_owner ON codes(owner,caseid); CREATE INDEX IF NOT EXISTS by_order ON codes(orderid)",
+  );
   const known = db.prepare("PRAGMA table_info(users)").all();
   for (const [name, type] of [
     ["google", "TEXT"],
@@ -294,15 +306,6 @@ const tester = (uid) =>
 const owns = (uid, caseid) =>
   !!one("SELECT 1 FROM access WHERE uid=? AND caseid=?", uid, caseid) ||
   tester(uid);
-// Cada cuenta tiene desde que nace un código para cada caso, incluso los futuros.
-// Solo sirve cuando se compra el sobre: ahí pasa a la tabla `codes`.
-const ownCode = (uid, caseid) =>
-  String(
-    Buffer.from(
-      sign(secret, "codigo:" + uid + ":" + caseid),
-      "base64url",
-    ).readUInt32BE() % 100000,
-  ).padStart(5, "0");
 // Sobre pagado cuyo código nadie ha usado: su comprador puede jugar sin esperarlo.
 const unopened = (uid, caseid) =>
   one(
@@ -317,21 +320,34 @@ function notify(to, subject, text) {
       .send([{ to, subject, text }])
       .catch(() => console.error("No se pudo enviar un correo de servicio."));
 }
-// shortcut: cinco dígitos son 100.000 combinaciones y cada código usado ocupa la suya.
-// Antes de vender miles de sobres hay que alargarlos.
-function newCode(caseid, orderid = null, first = "") {
-  for (let i = 0; i < 500; i++)
+// Sin 0, O, 1, I ni L, que se confunden en papel. Quedan unos 800 billones de combinaciones.
+const letters = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+// El código es la clave de la tabla: la base no admite dos iguales, sean de quien sean.
+function newCode(caseid, orderid = null, owner = null) {
+  for (;;) {
+    const x = Array.from({ length: 10 }, () => letters[randomInt(31)]).join("");
     if (
       run(
-        "INSERT OR IGNORE INTO codes(code,caseid,orderid,created) VALUES(?,?,?,?)",
-        (!i && first) || String(randomInt(100000)).padStart(5, "0"),
+        "INSERT INTO codes(code,caseid,orderid,created,owner,active) VALUES(?,?,?,?,?,?) ON CONFLICT(code) DO NOTHING",
+        x.slice(0, 5) + "-" + x.slice(5),
         caseid,
         orderid,
         Date.now(),
+        owner,
+        Number(!owner || !!orderid),
       ).changes
     )
       return;
-  requireThat(false, "No quedan códigos de cinco dígitos disponibles.", 503);
+  }
+}
+// Cada cuenta tiene un código propio por caso. Queda apagado hasta que compra el sobre.
+function reserve() {
+  transaction(() => {
+    for (const x of all(
+      "SELECT u.id AS uid,c.id AS caseid FROM users u,cases c WHERE NOT EXISTS(SELECT 1 FROM codes WHERE owner=u.id AND caseid=c.id)",
+    ))
+      newCode(x.caseid, null, x.uid);
+  });
 }
 const grant = (uid, caseid, orderid = null) =>
   run("INSERT OR IGNORE INTO access VALUES(?,?,?)", uid, caseid, orderid);
@@ -358,7 +374,16 @@ function deliver(id, paid) {
       return false;
     const o = one("SELECT * FROM orders WHERE id=?", id);
     if (o.kind === "kit") {
-      newCode(o.caseid, o.id, o.uid && ownCode(o.uid, o.caseid));
+      // El primer sobre usa el código de la cuenta; los siguientes, uno nuevo.
+      if (
+        !run(
+          "UPDATE codes SET active=1,orderid=? WHERE owner=? AND caseid=? AND active=0",
+          o.id,
+          o.uid,
+          o.caseid,
+        ).changes
+      )
+        newCode(o.caseid, o.id, o.uid);
       run("UPDATE orders SET delivery='Por preparar' WHERE id=?", id);
     } else if (o.uid) grant(o.uid, o.caseid, o.id);
     return o;
@@ -686,15 +711,15 @@ async function panelMail(b) {
 const cardsOf = (uid) =>
   all("SELECT id,content FROM cases ORDER BY id").map((x) => {
     const kit = one(
-      "SELECT c.code,c.used FROM codes c JOIN orders o ON o.id=c.orderid WHERE o.uid=? AND c.caseid=? ORDER BY c.used IS NOT NULL,o.created DESC",
+      "SELECT code,used,active FROM codes WHERE owner=? AND caseid=? ORDER BY active DESC,used IS NOT NULL,created DESC",
       uid,
       x.id,
     );
     return {
       title: JSON.parse(x.content).title,
-      code: kit?.code ?? ownCode(uid, x.id),
+      code: kit.code,
       state:
-        kit && !kit.used
+        kit.active && !kit.used
           ? "Sobre comprado, sin usar"
           : owns(uid, x.id)
             ? "Ya lo tiene"
@@ -715,7 +740,7 @@ const panelData = () => ({
     "SELECT u.id,u.name,u.email,u.owner,u.marketing,u.created,u.google IS NOT NULL AS google,(SELECT COUNT(*) FROM orders WHERE uid=u.id AND status='paid') AS orders,(SELECT COALESCE(SUM(amount),0) FROM orders WHERE uid=u.id AND status='paid') AS spent FROM users u ORDER BY u.created DESC LIMIT 500",
   ).map((u) => ({ ...u, cards: cardsOf(u.id) })),
   codes: all(
-    "SELECT c.code,c.caseid,c.used,c.created,u.email FROM codes c LEFT JOIN users u ON u.id=c.uid WHERE c.orderid IS NULL ORDER BY c.created DESC,c.code LIMIT 500",
+    "SELECT c.code,c.caseid,c.used,c.created,u.email FROM codes c LEFT JOIN users u ON u.id=c.uid WHERE c.orderid IS NULL AND c.owner IS NULL ORDER BY c.created DESC,c.code LIMIT 500",
   ),
   mails: all("SELECT * FROM mails ORDER BY id DESC LIMIT 50"),
   cases: all("SELECT * FROM cases ORDER BY id").map((x) => {
@@ -765,6 +790,7 @@ for (const u of all("SELECT id,name FROM users WHERE alias IS NULL")) {
   run("UPDATE users SET name=?,alias=? WHERE id=?", name, alias(name), u.id);
 }
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS only_alias ON users(alias)");
+reserve();
 async function api(action, req, res, b, ip) {
   const old = session(req);
   const user = one(
@@ -900,6 +926,7 @@ async function api(action, req, res, b, ip) {
         used,
         409,
       );
+      reserve();
       u = one("SELECT * FROM users WHERE id=?", id);
     } else {
       requireThat(
@@ -941,6 +968,7 @@ async function api(action, req, res, b, ip) {
         run("DELETE FROM users WHERE id=? AND hash=?", uid, user.hash).changes,
         "Inicia sesión nuevamente.",
       );
+      run("DELETE FROM codes WHERE owner=? AND active=0", uid);
       return issue(null);
     }
     const secret = await hash(
@@ -1024,15 +1052,18 @@ async function api(action, req, res, b, ip) {
     ).map((o) => ({ ...o, receipt: o.receipt && JSON.parse(o.receipt) }));
   if (action === "catalog") return catalogFor(uid);
   if (action === "redeem") {
-    // Con solo 100.000 combinaciones, probar al azar tiene que ser inviable.
+    // Probar códigos al azar tiene que ser inviable.
     const tries = [
       limit("redeem:" + uid, 6, 900000),
       limit("redeem:" + ip, 30, 86400000),
     ];
-    const code = String(b.code).replace(/\D/g, "");
+    const code = String(b.code)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .replace(/^.{5}/, "$&-");
     return transaction(() => {
       const row = one(
-        "UPDATE codes SET uid=?,used=? WHERE code=? AND used IS NULL RETURNING *",
+        "UPDATE codes SET uid=?,used=? WHERE code=? AND used IS NULL AND active=1 RETURNING *",
         uid,
         Date.now(),
         code,
@@ -1230,6 +1261,8 @@ async function api(action, req, res, b, ip) {
             "Webpay no registra un pago aprobado para esta orden.",
           );
       } else panel(b);
+      // Una devolución borra el código del sobre: la cuenta recibe otro.
+      if (b.op === "refund") reserve();
       return panelData();
     }
     if (b.op === "save") {
@@ -1266,6 +1299,7 @@ async function api(action, req, res, b, ip) {
           c.id,
           JSON.stringify(c),
         );
+      reserve();
     } else if (b.op === "publish" || b.op === "withdraw") {
       requireThat(
         run(
@@ -1447,6 +1481,7 @@ function googleUser(g) {
       g.id,
       Date.now(),
     );
+    reserve();
   }
   return one("SELECT * FROM users WHERE google=?", g.id);
 }

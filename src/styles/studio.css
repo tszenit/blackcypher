@@ -509,8 +509,8 @@ body::after {
 }
 .envelope i {
   position: absolute;
-  right: 9px;
-  bottom: 9px;
+  left: 9px;
+  top: 12px;
   padding: 1px 6px;
   border: 1px solid #c81e2b99;
   color: #e8505c;
@@ -660,10 +660,6 @@ body::after {
 @media (max-width: 1023px) {
   .envelope .hand {
     font-size: 18px;
-  }
-  .envelope i {
-    bottom: 5px;
-    right: 7px;
   }
   .envelope {
     gap: 4px;

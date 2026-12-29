@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { printPage } from "./print";
 import "./styles/card.css";
 import { Admin } from "./Admin";
-import { Button, Modal } from "./ui/base";
+import { BlackCypherLogo, Button, Modal } from "./ui/base";
 import { getConfig, message, pesos, request } from "./service";
 
 type Promo = {
@@ -452,20 +452,25 @@ function Promotions({ d, run, busy }: { d: Data; run: Run; busy: boolean }) {
     </>
   );
 }
-// La tarjeta que va dentro del sobre: el código y cómo usarlo.
+// El folleto del sobre se imprime en una hoja y se dobla por la mitad.
 function Card({ o }: { o: Order }) {
   return (
-    <div className="codecard">
-      <strong>BLACK CYPHER</strong>
-      <h2>{o.title}</h2>
-      <p>Tu código para abrir el caso en la app</p>
-      <b>{o.code}</b>
-      <ol>
-        <li>Abre la app Black Cypher o entra a {location.host}.</li>
-        <li>Crea tu cuenta o inicia sesión.</li>
-        <li>En Mi Cuenta escribe este código.</li>
-      </ol>
-      <small>Sirve una sola vez y en una sola cuenta.</small>
+    <div className="leaflet">
+      <div className="face front">
+        <BlackCypherLogo size={46} />
+        <strong>BLACK CYPHER</strong>
+        <span>Código personal</span>
+        <b>{o.code}</b>
+      </div>
+      <div className="face back">
+        <strong>{o.title}</strong>
+        <ol>
+          <li>Abre la app Black Cypher o entra a {location.host}.</li>
+          <li>Crea tu cuenta o inicia sesión.</li>
+          <li>En Mi Cuenta escribe el código de esta tarjeta.</li>
+        </ol>
+        <small>Sirve una sola vez y en una sola cuenta.</small>
+      </div>
     </div>
   );
 }
@@ -476,7 +481,7 @@ function Sales({ d, run, busy }: { d: Data; run: Run; busy: boolean }) {
   return (
     <>
       {card && (
-        <Modal title="Tarjeta del sobre" close={() => show(undefined)}>
+        <Modal title="Folleto con el código" close={() => show(undefined)}>
           <Card o={card} />
           <Button className="primary mt-5 w-full" onClick={printPage}>
             Imprimir o guardar en PDF
@@ -590,12 +595,11 @@ function Sales({ d, run, busy }: { d: Data; run: Run; busy: boolean }) {
                 </p>
               )}
               <p>
-                Código para imprimir en la tarjeta:{" "}
-                <code className="accent">{o.code}</code>
+                Código del folleto: <code className="accent">{o.code}</code>
                 {o.used && " · Ya se usó: el caso está abierto en una cuenta."}
               </p>
               <Button className="self-start" onClick={() => show(o)}>
-                Imprimir tarjeta
+                Imprimir folleto
               </Button>
               <div className="duo">
                 <select

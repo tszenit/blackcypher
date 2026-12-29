@@ -352,6 +352,7 @@ function simulate(
           progress: me().progress[c.id],
           hasCode: !!c.solution,
           available: !(c.price || c.kitPrice) || me().owned.includes(c.id),
+          waiting: !!me().boxes?.includes(c.id),
           offers: {
             digital: priceOf(
               c,
@@ -387,16 +388,23 @@ function simulate(
     },
     purchases: () => [],
     redeem(b) {
-      if (b.code !== "40721" || native)
+      if (b.code !== "FAR27-K9XMW" || native)
         fail("El código no existe o ya se usó.");
       me().owned.push("02");
       return true;
     },
+    play(b) {
+      me().boxes = me().boxes.filter((id) => id !== b.id);
+      me().owned.push(b.id);
+      return true;
+    },
     quote,
-    buy: () =>
-      fail(
-        "En el recorrido no se paga. Usa el código 40721 en Mi Cuenta para abrir este caso.",
-      ),
+    // El recorrido no cobra: entrega de inmediato para poder ver el antes y el después.
+    buy(b) {
+      if (native) fail("La tienda necesita la versión conectada.");
+      (b.kind === "kit" ? (me().boxes ??= []) : me().owned).push(b.id);
+      return { done: true };
+    },
     unlock(b) {
       const { dossier } = rows.find((r) => r.data.id === b.id).data,
         gate = rules.lock(dossier, opened(b.id), b.gate);
@@ -699,7 +707,13 @@ const real = "release/expediente-01.json",
   { media = {}, ...own } = existsSync(real)
     ? JSON.parse(readFileSync(real, "utf8"))
     : {};
-const mine = own.id ? [own] : [sample, paid, dossier];
+// Con precio, para que se vea qué cambia al comprar.
+const demo = [sample, paid, dossier].map((c) => ({
+  ...c,
+  price: c.price || 7990,
+  kitPrice: c.kitPrice || 17990,
+}));
+const mine = own.id ? [own] : demo;
 const files = {
   [own.id]: Object.fromEntries(
     Object.entries(media).map(([slot, url]) => [
@@ -761,7 +775,7 @@ for (const [name, html] of [
         ],
       ]
     : []),
-  ["recorrido", start(app, [sample, paid, dossier], {})],
+  ["recorrido", start(app, demo, {})],
   ["panel", start(both, mine, files, true, "," + manage)],
   // App Creador del dueño: mismo panel, instalado, con los archivos guardados en el equipo.
   ["creador", installed(start(both, mine, files, true, "," + manage))],

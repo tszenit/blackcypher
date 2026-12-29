@@ -127,3 +127,14 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Ventas imprime la tarjeta con el código y las instrucciones, y avisa si ya se usó.
 - Google en la app instalada: Android y Windows abren el navegador y vuelven con un pase de un solo uso atado a la app que lo pidió. iPhone no lo ofrece por la regla de Apple.
 - Verificado: TypeScript, las cinco suites, las pantallas nuevas en 390 y 1440 px, la tarjeta en PDF y la compilación de Android 1.5.0. Sin verificar: Google con claves reales, la vuelta desde el navegador en un teléfono o Windows real, y el despliegue.
+
+## Hito 26 · Códigos de diez caracteres, expediente después de comprar y hojas con membrete (29-12-2026)
+
+- El código vuelve a tener diez caracteres, en dos grupos de cinco separados por un guion. Mezcla mayúsculas y números y deja fuera 0, O, 1, I y L porque se confunden en papel. Al escribirlo, el guion y las mayúsculas se ponen solos.
+- Se crea y se guarda uno por cuenta y por caso al registrarse o al agregar un caso. Es la clave de la tabla, así que la base no admite dos iguales. Un segundo sobre de la misma cuenta trae otro código y una devolución lo reemplaza.
+- «Ver expediente» aparece solo cuando el caso es de la persona, junto a «Abrir caso» o «Continuar caso». Después de comprar se sugiere imprimir antes de empezar, y «Jugar ahora» deja elegir en vez de entrar directo.
+- Las hojas llevan membrete, timbre rojo, recuadro del caso, tablas con cuadrícula y líneas para notas que llenan lo que sobra de la hoja. Un documento suelto (bloque `verse`) no lleva nada de eso.
+- El folleto con el código se imprime desde Ventas, negro y dorado, y se dobla por la mitad.
+- El recorrido público entrega la compra sin cobrar para mostrar el antes y el después.
+- La portada subida en la app Creador o en la vista previa del panel queda en ese equipo: sin servidor no puede llegar a otra app. Con servidor llega sola (tests/expediente.mjs). Mientras tanto se usa «Exportar completo».
+- Pendiente: diseño del sobre y de la caja, a la espera de las imágenes del dueño.

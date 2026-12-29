@@ -507,20 +507,107 @@
   width: 100%;
   margin-bottom: 16px;
 }
+/* Papel de expediente: membrete, timbre rojo, título al centro y tablas con cuadrícula. */
 .sheet {
   aspect-ratio: auto;
   white-space: normal;
+  display: flex;
+  flex-direction: column;
+  background: #f8f5ee;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
-.sheet > .line {
-  border-bottom: 1px solid #1717173b;
+.letterhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 2px solid #171717;
   padding-bottom: 10px;
+}
+.letterhead svg {
+  margin: 0;
+}
+.letterhead svg path {
+  fill: none;
+  stroke: #171717;
+  stroke-width: 4;
+}
+.letterhead b {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 1.15em;
+}
+.stamp {
+  margin-left: auto;
+  transform: rotate(-5deg);
+  border: 2px solid #b3261e;
+  outline: 1px solid #b3261e;
+  outline-offset: 2px;
+  border-radius: 3px;
+  padding: 3px 10px;
+  color: #b3261e;
+  font-weight: 780;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.docket {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 20px;
+  border: 1px solid #171717;
+  padding: 6px 10px;
+  font-size: 0.9em;
+}
+.docket b {
+  text-transform: uppercase;
+}
+/* Usa el espacio que sobra en la hoja. Lo que no cabe salta a una columna que queda oculta. */
+.jot {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-flow: column wrap;
+  align-content: flex-start;
+}
+.jot::before {
+  content: "";
+  width: 100%;
+}
+.jot > * {
+  width: 100%;
+  flex: none;
+  height: 9mm;
+  border-bottom: 1px dotted #17171780;
+}
+.jot b {
+  height: 16mm;
+  border-top: 1px solid #171717;
+  padding-top: 10px;
+  text-transform: uppercase;
   font-size: 0.86em;
+}
+.sheet[data-loose="true"] :is(.letterhead, .docket, .jot) {
+  display: none;
+}
+.sheet[data-loose="true"] {
+  justify-content: center;
 }
 .expediente .sheet :is(.serif, p, small, dt, dd, th, td, td:first-child) {
   color: #171717;
 }
 .sheet h2 {
-  font-size: 1.7em;
+  font-size: 1.6em;
+  font-weight: 780;
+  text-align: center;
+  text-transform: uppercase;
+}
+.sheet[data-loose="true"] h2 {
+  text-transform: none;
+}
+.sheet[data-loose="true"] blockquote {
+  margin-inline: auto;
 }
 .sheet > * + * {
   margin-top: 16px;
@@ -1011,7 +1098,6 @@ p.slab,
 .paper.sheet .records,
 .paper.sheet .mail-head,
 .paper.sheet .morse li,
-.paper.sheet th,
 .paper.sheet tr[data-marked="true"] {
   background: none;
   box-shadow: none;
@@ -1021,8 +1107,38 @@ p.slab,
 .paper.sheet blockquote {
   padding: 0;
 }
+.paper.sheet :is(.slab, .mail) {
+  border: 1px solid #171717;
+  padding: 10px 12px;
+}
+.paper.sheet .slab.grid-facts {
+  padding: 0;
+  gap: 0;
+}
+.paper.sheet .grid-facts > div {
+  padding: 8px 10px;
+}
+.paper.sheet .grid-facts > div + div {
+  border-left: 1px solid #171717;
+}
 .paper.sheet .mail p {
+  border-top: 1px solid #17171766;
+  margin-top: 8px;
   padding: 8px 0 0;
+}
+.paper.sheet th {
+  background: #e4e0d6;
+  text-align: center;
+}
+.paper.sheet :is(th, td) {
+  border: 1px solid #17171799;
+  padding: 5px 8px;
+}
+.paper.sheet .receipt {
+  width: min(78mm, 100%);
+  margin-inline: auto;
+  border: 1px dashed #17171780;
+  padding: 16px;
 }
 .paper.sheet :is(.receipt, .morse li, blockquote, blockquote b, h3, b) {
   color: #171717;
@@ -1030,9 +1146,6 @@ p.slab,
 .paper.sheet .receipt {
   -webkit-mask: none;
   mask: none;
-}
-.paper.sheet .receipt b {
-  text-align: left;
 }
 .paper.sheet tr[data-marked="true"] td {
   font-weight: 640;
@@ -1837,8 +1950,6 @@ p.slab,
   }
   .sheet .records td {
     display: table-cell;
-    padding: 5px 10px 5px 0;
-    border-bottom: 1px solid #1717172e;
   }
   body:has(.printout) {
     background: #fff;
@@ -1858,13 +1969,18 @@ p.slab,
   body:has(.printout) .printout * {
     visibility: visible;
   }
+  body:has(.printout) .printout .jot {
+    overflow: hidden !important;
+  }
   /* Cada papel empieza en su propia hoja y conserva el margen si ocupa varias. */
   .paper.sheet {
     position: static;
     width: auto;
     height: auto;
-    padding: 18mm;
-    font-size: 11pt;
+    min-height: 99.5vh;
+    padding: 15mm 16mm;
+    background: #fff;
+    font-size: 10.5pt;
     break-after: page;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;

@@ -353,7 +353,7 @@ try {
   const order = info.orders.find((o) => o.kind === "kit");
   assert.equal(order.shipping.comuna, "Ñuñoa");
   assert.ok(!("token" in order));
-  assert.match(order.code, /^\d{5}$/);
+  assert.match(order.code, /^[2-9A-HJKMNP-Z]{5}-[2-9A-HJKMNP-Z]{5}$/);
   assert.equal((await card(max, "P1")).available, false);
   await panel("ship", { id: order.id, delivery: "Despachado", tracking: "77" });
   assert.equal((await max("redeem", { code: "9" })).status, 400);
@@ -362,7 +362,14 @@ try {
     400,
     "quien ya tiene el caso no gasta el código",
   );
-  assert.equal((await max("redeem", { code: " " + order.code })).status, 200);
+  assert.equal(
+    (
+      await max("redeem", {
+        code: " " + order.code.toLowerCase().replace("-", ""),
+      })
+    ).status,
+    200,
+  );
   assert.equal((await card(max, "P1")).available, true);
   assert.equal((await max("redeem", { code: order.code })).status, 400);
   await panel("refund", { id: order.id });
@@ -394,7 +401,7 @@ try {
     (await panel("")).users.find((u) => u.name === name).cards;
   const [, own] = await codes("Eli");
   assert.equal(own.title, "Caso P1");
-  assert.match(own.code, /^\d{5}$/);
+  assert.match(own.code, /^[2-9A-HJKMNP-Z]{5}-[2-9A-HJKMNP-Z]{5}$/);
   assert.equal(own.state, "Sin comprar");
   assert.equal((await eli("redeem", { code: own.code })).status, 400);
   assert.equal((await eli("play", { id: "P1" })).status, 404);
@@ -411,6 +418,31 @@ try {
   assert.equal((await codes("Eli"))[1].state, "Ya lo tiene");
   await panel("refund", { id: (await panel("")).orders[0].id });
   assert.equal((await card(eli, "P1")).available, false);
+
+  // El segundo sobre de la misma cuenta trae otro código; ninguno se repite
+  for (let i = 0; i < 2; i++)
+    await panel("order", {
+      id: "P1",
+      kind: "kit",
+      email: "eli@example.org",
+      amount: 0,
+      method: "Regalo",
+    });
+  const issued = await panel("codes", { id: "P1", count: 200 });
+  const every = [
+    ...issued.codes.map((x) => x.code),
+    ...issued.orders.map((x) => x.code).filter(Boolean),
+    ...issued.users.flatMap((u) =>
+      u.cards.filter((x) => x.state === "Sin comprar").map((x) => x.code),
+    ),
+  ];
+  assert.ok(every.length > 204);
+  assert.equal(new Set(every).size, every.length, "códigos repetidos");
+  assert.equal(
+    (await luz("redeem", { code: (await codes("Luz"))[0].code })).status,
+    400,
+    "un código sin comprar no abre nada",
+  );
 
   // La cuenta del dueño juega todo sin pagar, incluso lo que nadie más ve
   const vip = client(port);

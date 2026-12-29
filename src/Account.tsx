@@ -105,15 +105,22 @@ function Purchases() {
         }}
       >
         <label>
-          ¿Tienes un código del sobre? Son 5 dígitos
+          ¿Tienes un código del sobre?
           <input
             name="code"
             required
-            inputMode="numeric"
-            pattern="[0-9]{5}"
-            title="Son 5 dígitos"
-            maxLength={5}
-            placeholder="00000"
+            pattern="[A-Z0-9]{5}-[A-Z0-9]{5}"
+            title="Son 10 letras o números, como ABCDE-23456"
+            maxLength={11}
+            placeholder="ABCDE-23456"
+            autoCapitalize="characters"
+            spellCheck={false}
+            onChange={(e) => {
+              // El guion se pone solo y las minúsculas pasan a mayúsculas.
+              const x = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+              e.target.value =
+                x.slice(0, 5) + (x.length > 5 ? "-" + x.slice(5, 10) : "");
+            }}
             className="font-mono"
             autoComplete="off"
           />

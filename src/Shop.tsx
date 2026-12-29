@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   RefreshCw,
   Package,
+  Printer,
   UsersRound,
   ArrowRight,
   FolderOpen,
@@ -15,8 +16,9 @@ import { message, online, pesos, request, useConfig } from "./service";
 import { Checkout } from "./Checkout";
 import { Receipt, type Purchase } from "./Account";
 
+const before = "Si quieres los papeles en mano, imprímelos antes de empezar.";
 const results: Record<string, string> = {
-  aprobado: "Pago aprobado. El caso ya es tuyo.",
+  aprobado: "Pago aprobado. El caso ya es tuyo. " + before,
   sobre:
     "Pago aprobado. Prepararemos tu sobre. Puedes jugar ahora o esperar a que llegue; el despacho está en Mi Cuenta.",
   rechazado:
@@ -91,7 +93,7 @@ export function Shop({ library }: { library: boolean }) {
     try {
       await request("play", { id: c.id });
       await loadCatalog();
-      openCase(catalog.find((x) => x.id === c.id)!);
+      set("El caso ya es tuyo. " + before);
     } catch (e) {
       set(message(e));
     } finally {
@@ -241,7 +243,7 @@ export function Shop({ library }: { library: boolean }) {
               now = stage(x, item);
             const kind =
                 x.kitPrice && (!x.price || (kits && kit)) ? "kit" : "digital",
-              sale = !x.waiting && (kind === "kit" || !x.available),
+              sale = !x.waiting && !x.available,
               price = sale ? x.offers?.[kind] : undefined;
             return (
               <section key={x.id} className="card product">
@@ -294,12 +296,13 @@ export function Shop({ library }: { library: boolean }) {
                     )}
                     {x.available && x.dossier && (
                       <Button onClick={() => openCase(x, "Respaldo PDF")}>
-                        Ver los papeles
+                        <Printer size={17} />
+                        Ver expediente
                       </Button>
                     )}
                     {sale && (
                       <Button
-                        className={x.available ? "" : "primary"}
+                        className="primary"
                         onClick={() => buy({ c: x, kind })}
                       >
                         {kind === "kit" && <Package size={17} />}
