@@ -104,3 +104,4 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - El caso real se reescribió fuera del repositorio: datos cruzados entre documentos, sin filas marcadas ni conclusiones escritas, y nombres, calles y patentes ficticios.
 - Verificado: TypeScript, las cinco suites, el caso completo en 390, 820 y 1440 px, la cinemática con cuatro audios de duración distinta, la imagen de Docker con disco de otro dueño y la creación de una transacción en el ambiente de prueba real de Transbank.
 - Sin verificar: el pago completo en la página de Transbank, porque su cortafuegos rechaza este entorno; el despliegue en Render; teléfonos y tablets reales, Windows real y compilación de iOS.
+- Se retiró el traductor Morse de la libreta por pedido del dueño: quien juega reconoce el código y busca la tabla por su cuenta. La tabla sigue disponible para otros casos con el bloque `morse` o con `morse` en una cámara.

@@ -811,15 +811,6 @@
   resize: vertical;
   line-height: 1.55;
 }
-.notebook details[open] {
-  display: grid;
-  gap: 12px;
-}
-.notebook output {
-  display: block;
-  margin-block: 12px;
-  color: var(--accent);
-}
 .phone-bar,
 .only-phone {
   display: none;

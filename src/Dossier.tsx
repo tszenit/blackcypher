@@ -29,7 +29,7 @@ import type { Dossier as Data, Ending, Hint } from "./data/caseSchema";
 import { useStore, type RecordData } from "./store";
 import { message, request } from "./service";
 import { printPage } from "./print";
-import { Blocks, digits, Morse, useDossier, useFile } from "./Pieces";
+import { Blocks, useDossier, useFile } from "./Pieces";
 import { Cinema } from "./Cinema";
 import { Station, Systems } from "./Station";
 import { Team } from "./Social";
@@ -434,16 +434,6 @@ function Person({
 }
 function Notebook() {
   const { c, r, patch } = useDossier();
-  const [code, set] = useState("");
-  const read = code
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((x) => {
-      const i = digits.indexOf(x.replaceAll("·", ".").replaceAll("—", "--"));
-      return i < 0 ? "?" : i;
-    })
-    .join("");
   return (
     <div className="notebook">
       <label>
@@ -456,22 +446,6 @@ function Notebook() {
           onChange={(e) => patch({ notes: e.target.value })}
         />
       </label>
-      <details>
-        <summary>Traductor Morse (0–9)</summary>
-        <label>
-          Puntos y rayas, con un espacio entre cifras
-          <input
-            className="mono"
-            value={code}
-            placeholder="..--- ....-"
-            autoComplete="off"
-            autoCorrect="off"
-            onChange={(e) => set(e.target.value)}
-          />
-        </label>
-        <output className="mono">Resultado: {read || "—"}</output>
-        <Morse />
-      </details>
       {c.category === "Cooperativo" && <Team />}
     </div>
   );

@@ -417,9 +417,6 @@ try {
         .getByRole("button", { name: /^Hugo Mena: En revisión/ })
         .click();
       await page.getByLabel("Libreta de campo").fill("Gancho 4 vacío");
-      await page.getByText("Traductor Morse").click();
-      await page.getByPlaceholder("..--- ....-").fill("....- ---.. ..---");
-      await page.getByText("Resultado: 482").waitFor();
       await button(page, "Guardar").click();
       await page.getByText(/^Guardado a las/).waitFor();
       await shot("implicados");

@@ -173,7 +173,7 @@ export function Sound({
 }
 
 // ---------- Morse
-export const digits = [
+const digits = [
   "-----",
   ".----",
   "..---",
@@ -185,7 +185,7 @@ export const digits = [
   "---..",
   "----.",
 ];
-export function Morse() {
+function Morse() {
   return (
     <ul className="morse">
       {digits.map((x, i) => (
