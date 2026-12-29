@@ -67,7 +67,7 @@ export function Checkout({
       if (r.done)
         return done(
           kind === "kit"
-            ? "Pedido recibido. Revisa el despacho en Mi Cuenta."
+            ? "Pedido recibido. Puedes jugar ahora o esperar el sobre; el despacho está en Mi Cuenta."
             : "Listo. El caso ya es tuyo.",
         );
       // Webpay exige recibir el token por POST.
@@ -98,7 +98,7 @@ export function Checkout({
             <div className="kit-photo" />
             <small>
               Recibes el expediente impreso y un código para abrir el caso en la
-              app.
+              app. Si no quieres esperar, puedes jugar apenas pagues.
             </small>
             <label>
               Nombre de quien recibe

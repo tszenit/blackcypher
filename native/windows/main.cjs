@@ -10,6 +10,13 @@ const allowed = [
   "https://webpay3gint.transbank.cl",
 ];
 
+// Google termina en el navegador y vuelve con este enlace, que Windows pasa como argumento.
+const scheme = "cl.blackcypher.app";
+const pass = (args) =>
+  args
+    .join(" ")
+    .match(/cl\.blackcypher\.app:\/\/entrar\/?\?clave=([0-9a-f]+)/)?.[1];
+
 function start() {
   const window = new BrowserWindow({
     width: 1440,
@@ -37,7 +44,10 @@ function start() {
   });
   // Un fallo al abrir debe verse en pantalla, nunca cerrarse en silencio.
   const local = () => window.loadFile(www(url ? "error.html" : "index.html"));
-  const load = url ? window.loadURL(url).catch(local) : local();
+  const ticket = pass(process.argv);
+  const load = url
+    ? window.loadURL(url + (ticket ? "/#google=" + ticket : "")).catch(local)
+    : local();
   load.catch((error) => {
     dialog.showErrorBox("Black Cypher no pudo abrir", String(error.message));
     app.quit();
@@ -48,7 +58,16 @@ function start() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   let window;
-  app.on("second-instance", () => {
+  // La versión portátil se descomprime en otra carpeta: se registra el archivo original.
+  if (url && app.isPackaged)
+    app.setAsDefaultProtocolClient(
+      scheme,
+      process.env.PORTABLE_EXECUTABLE_FILE || process.execPath,
+    );
+  app.on("second-instance", (_, args) => {
+    const ticket = pass(args);
+    if (url && ticket)
+      void window.loadURL(url + "/#google=" + ticket).catch(() => {});
     if (window.isMinimized()) window.restore();
     window.focus();
   });

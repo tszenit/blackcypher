@@ -7,7 +7,7 @@ import {
   FolderOpen,
 } from "lucide-react";
 import { catalog, label, type CaseSchema, type Offer } from "./data/caseSchema";
-import { BlackCypherLogo, Button } from "./ui/base";
+import { BlackCypherLogo, Button, Modal } from "./ui/base";
 import { Frame, Hero, Money } from "./Hero";
 import { openCase, percent, stage, useCase } from "./nav";
 import { loadCatalog } from "./store";
@@ -18,7 +18,7 @@ import { Receipt, type Purchase } from "./Account";
 const results: Record<string, string> = {
   aprobado: "Pago aprobado. El caso ya es tuyo.",
   sobre:
-    "Pago aprobado. Prepararemos tu sobre; revisa el despacho en Mi Cuenta.",
+    "Pago aprobado. Prepararemos tu sobre. Puedes jugar ahora o esperar a que llegue; el despacho está en Mi Cuenta.",
   rechazado:
     "Webpay rechazó el pago y no se hizo ningún cobro. Revisa los datos y el cupo de tu tarjeta, o prueba con otra.",
   anulado: "Cancelaste el pago. No se hizo ningún cobro.",
@@ -64,6 +64,7 @@ export function Shop({ library }: { library: boolean }) {
     [info, set] = useState(notice),
     [bought, keep] = useState<Purchase>(),
     [turn] = useState(order),
+    [early, start] = useState<CaseSchema>(),
     [buying, buy] = useState<{ c: CaseSchema; kind: "digital" | "kit" }>();
   const [kit, format] = useState(true);
   const version = useConfig((s) => s.config?.version);
@@ -79,8 +80,25 @@ export function Shop({ library }: { library: boolean }) {
     if (version) loadCatalog().catch(() => {});
   }, [version]);
   const list = catalog.filter(
-    (x) => !library || user.cases[x.id] || (x.price > 0 && x.available),
+    (x) =>
+      !library ||
+      user.cases[x.id] ||
+      x.waiting ||
+      (x.available && !!(x.price || x.kitPrice)),
   );
+  async function play(c: CaseSchema) {
+    wait(true);
+    try {
+      await request("play", { id: c.id });
+      await loadCatalog();
+      openCase(catalog.find((x) => x.id === c.id)!);
+    } catch (e) {
+      set(message(e));
+    } finally {
+      start(undefined);
+      wait(false);
+    }
+  }
   async function refresh() {
     wait(true);
     try {
@@ -221,8 +239,9 @@ export function Shop({ library }: { library: boolean }) {
           {list.map((x) => {
             const item = user.cases[x.id],
               now = stage(x, item);
-            const kind = kits && kit && x.kitPrice ? "kit" : "digital",
-              sale = kind === "kit" || !x.available,
+            const kind =
+                x.kitPrice && (!x.price || (kits && kit)) ? "kit" : "digital",
+              sale = !x.waiting && (kind === "kit" || !x.available),
               price = sale ? x.offers?.[kind] : undefined;
             return (
               <section key={x.id} className="card product">
@@ -234,7 +253,9 @@ export function Shop({ library }: { library: boolean }) {
                       {[
                         x.level && "Nivel " + x.level.toLowerCase(),
                         x.hours || x.category,
-                        x.available && now.note,
+                        x.available
+                          ? now.note
+                          : x.waiting && "ya compraste el sobre",
                       ]
                         .filter(Boolean)
                         .join(", ")}
@@ -266,6 +287,11 @@ export function Shop({ library }: { library: boolean }) {
                         {now.action}
                       </Button>
                     )}
+                    {x.waiting && !x.available && (
+                      <Button className="primary" onClick={() => start(x)}>
+                        Jugar ahora
+                      </Button>
+                    )}
                     {x.available && x.dossier && (
                       <Button onClick={() => openCase(x, "Respaldo PDF")}>
                         Ver los papeles
@@ -286,6 +312,25 @@ export function Shop({ library }: { library: boolean }) {
             );
           })}
         </div>
+      )}
+      {early && (
+        <Modal
+          title="Jugar sin esperar el sobre"
+          close={() => start(undefined)}
+        >
+          <p>
+            Tu sobre va en camino. Si juegas ahora, el caso queda en tu cuenta y
+            el código del sobre se da por usado. Si es un regalo, mejor espera a
+            que llegue.
+          </p>
+          <Button
+            className="primary mt-5 w-full"
+            disabled={busy}
+            onClick={() => play(early)}
+          >
+            Jugar ahora
+          </Button>
+        </Modal>
       )}
       {buying && (
         <Checkout

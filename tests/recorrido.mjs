@@ -150,6 +150,7 @@ function simulate(
   inForce,
   rules,
   alias,
+  only,
   preview,
   extend,
 ) {
@@ -344,13 +345,13 @@ function simulate(
     },
     catalog: () =>
       rows
-        .filter((r) => r.published)
+        .filter((r) => r.published && (!only || only === me().email))
         .map(({ data: c }) => ({
           ...forPlayer(c),
           photo: files[c.id]?.portada?.url,
           progress: me().progress[c.id],
           hasCode: !!c.solution,
-          available: !c.price || me().owned.includes(c.id),
+          available: !(c.price || c.kitPrice) || me().owned.includes(c.id),
           offers: {
             digital: priceOf(
               c,
@@ -711,11 +712,11 @@ const text = (x) => JSON.stringify(x).replaceAll("<", "\\u003c");
 // Las reglas del servidor se copian tal cual para que el recorrido responda igual.
 const rules = `(()=>{${readFileSync("server/dossier.mjs", "utf8").replaceAll("export ", "")};return{visible,lock,check,hint,places}})()`;
 mkdirSync("test-results", { recursive: true });
-const start = (html, cases, files, preview = false, extend = "") =>
+const start = (html, cases, files, preview = false, extend = "", only = "") =>
   html.replace(
     "<head>",
     () =>
-      `<head><meta name="bc-service" content="online"><script>(${simulate})(${text(cases)},${text(files)},${priceOf},${inForce},${rules},${alias},${preview}${extend})</script>`,
+      `<head><meta name="bc-service" content="online"><script>(${simulate})(${text(cases)},${text(files)},${priceOf},${inForce},${rules},${alias},${text(only)},${preview}${extend})</script>`,
   );
 const installed = (html) =>
   html.replace("<head>", '<head><meta name="bc-app" content="prueba">');
@@ -752,8 +753,12 @@ for (const [name, html] of [
             () => `<script>(${enter})()</script></body>`,
           ),
         ],
+        // Con BC_SOLO=correo solo esa cuenta ve el caso.
         // Para instalar: BC_HTML=test-results/Black-Cypher-app.html al empaquetar en native/.
-        ["app", installed(start(app, [own], files))],
+        [
+          "app",
+          installed(start(app, [own], files, false, "", process.env.BC_SOLO)),
+        ],
       ]
     : []),
   ["recorrido", start(app, [sample, paid, dossier], {})],

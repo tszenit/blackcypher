@@ -15,6 +15,8 @@ export function inForce(promos, now) {
   return live.filter((p) => p.coupon || p === top);
 }
 
+// Solo es gratis para todos si no se vende de ninguna forma.
+export const free = (c) => !c.price && !c.kitPrice;
 // Precio final de un caso. También la usa tests/recorrido.mjs: debe seguir siendo autónoma.
 export function priceOf(c, kind, promos, now, coupon = "") {
   const base = (kind === "kit" ? c.kitPrice : c.price) ?? 0;

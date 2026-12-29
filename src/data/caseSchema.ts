@@ -149,6 +149,8 @@ export type CaseSchema = {
   dossier?: Dossier;
   files?: Record<string, { url: string; type: string }>;
   available: boolean;
+  // Compró el sobre y nadie ha usado su código: puede jugar sin esperarlo.
+  waiting?: boolean;
   keyword?: string;
   pin?: string;
   // El servidor quita estos campos del catálogo. Solo los ve el propietario.

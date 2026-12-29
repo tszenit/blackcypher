@@ -1,0 +1,47 @@
+.codecard {
+  max-width: 105mm;
+  margin: auto;
+  padding: 10mm;
+  background: #fff;
+  color: #171717;
+  text-align: center;
+}
+.codecard :is(strong, h2, p, b, li, small) {
+  color: #171717;
+}
+.codecard strong {
+  letter-spacing: 0.2em;
+}
+.codecard h2 {
+  margin: 5mm 0;
+}
+.codecard b {
+  display: block;
+  margin: 4mm 0 6mm;
+  font:
+    700 15mm/1 "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.12em;
+}
+.codecard ol {
+  padding-left: 5mm;
+  margin-bottom: 5mm;
+  list-style: decimal;
+  text-align: left;
+}
+.cardprint {
+  display: none;
+}
+@media print {
+  body:has(.cardprint) {
+    background: #fff;
+  }
+  body:has(.cardprint) > *,
+  body:has(.cardprint)::before,
+  body:has(.cardprint)::after {
+    display: none;
+  }
+  body > .cardprint {
+    display: block;
+  }
+}

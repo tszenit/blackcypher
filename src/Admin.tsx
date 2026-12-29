@@ -547,7 +547,7 @@ export function Admin() {
                   </select>
                 </label>
                 <label>
-                  Precio digital (CLP) · 0 es gratis
+                  Precio digital (CLP) · 0 no se vende
                   <input name="price" type="number" min={0} defaultValue={0} />
                 </label>
                 <label>
@@ -756,12 +756,14 @@ export function Admin() {
               un aviso en su lugar.
             </p>
           )}
-          {!confirm.published && !confirm.data.price && (
-            <p className="mt-3">
-              Su precio digital es $0: cualquiera podrá abrirlo gratis. Cámbialo
-              antes en Precios si quieres venderlo.
-            </p>
-          )}
+          {!confirm.published &&
+            !confirm.data.price &&
+            !confirm.data.kitPrice && (
+              <p className="mt-3">
+                No tiene precio: todas las cuentas podrán abrirlo gratis. Ponle
+                uno antes en Precios si quieres venderlo.
+              </p>
+            )}
           <Button
             disabled={busy}
             className="primary mt-5 w-full"

@@ -117,3 +117,13 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Una compra que Webpay no alcanza a iniciar queda como fallida y no pendiente.
 - Verificado: las cinco suites, tsc, el recorrido del caso real, y la app de prueba y la Creador en 390, 820 y 1440 px. El puente de Android que guarda en Descargas solo está compilado: falta probarlo en un equipo.
 - Pendiente: el ingreso con Google dentro de la app instalada necesita servidor público, claves de Google y volver desde el navegador. En la web ya funciona contra el proveedor falso.
+
+## Hito 25 · Códigos por cuenta, jugar sin esperar y Google en la app (29-12-2026)
+
+- Nadie recibe un caso por tener cuenta. Es gratis solo si se publica sin precio digital ni de sobre, y al ponerle precio lo conserva únicamente quien lo compró. Un caso que se vende solo en sobre ya no queda abierto.
+- FREE_EMAILS, en el servidor, nombra las cuentas que juegan todo sin pagar, incluidos los borradores. Los correos no van en el repositorio.
+- Cada cuenta tiene desde que se crea un código por cada caso, también los futuros. El panel los muestra en Personas y no funcionan hasta que se paga el sobre. Si otra persona ya ocupó ese número, el pedido recibe uno nuevo; el válido es siempre el de Ventas.
+- Quien compró el sobre puede tocar «Jugar ahora» sin esperar el despacho. Eso gasta el código, para que un sobre no abra dos cuentas. La compra digital se juega de inmediato.
+- Ventas imprime la tarjeta con el código y las instrucciones, y avisa si ya se usó.
+- Google en la app instalada: Android y Windows abren el navegador y vuelven con un pase de un solo uso atado a la app que lo pidió. iPhone no lo ofrece por la regla de Apple.
+- Verificado: TypeScript, las cinco suites, las pantallas nuevas en 390 y 1440 px, la tarjeta en PDF y la compilación de Android 1.5.0. Sin verificar: Google con claves reales, la vuelta desde el navegador en un teléfono o Windows real, y el despliegue.

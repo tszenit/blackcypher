@@ -19,6 +19,9 @@ services:
       # Vacías al comienzo. Se completan en Render, nunca en el repositorio.
       - key: APP_ORIGIN
         sync: false
+      # Correos, separados por coma, que juegan todos los casos sin pagar.
+      - key: FREE_EMAILS
+        sync: false
       - key: WEBPAY_ENV
         sync: false
       - key: WEBPAY_CODE

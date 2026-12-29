@@ -34,6 +34,7 @@ import {
 } from "./schema.mjs";
 import {
   TERMS,
+  free,
   inForce,
   priceOf,
   webpay,
@@ -191,7 +192,8 @@ function parse(validator, input, message) {
   requireThat(r.success, message);
   return r.data;
 }
-const limits = new Map();
+const limits = new Map(),
+  tickets = new Map();
 function limit(key, max, ms = 60000) {
   const now = Date.now();
   let entry = limits.get(key);
@@ -208,7 +210,8 @@ function limit(key, max, ms = 60000) {
   return entry;
 }
 setInterval(() => {
-  for (const [k, v] of limits) if (v.until < Date.now()) limits.delete(k);
+  for (const list of [limits, tickets])
+    for (const [k, v] of list) if (v.until < Date.now()) list.delete(k);
   run("DELETE FROM sessions WHERE expires<=?", Date.now());
   run("DELETE FROM resets WHERE expires<=?", Date.now());
 }, 60000).unref();
@@ -279,6 +282,34 @@ function transaction(work) {
   }
 }
 const pesos = (n) => "$" + n.toLocaleString("es-CL");
+// Cuentas del dueño que juegan todo sin pagar, también los borradores. Solo variables de entorno.
+const testers = new Set(
+  (process.env.FREE_EMAILS || "")
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(Boolean),
+);
+const tester = (uid) =>
+  testers.has(one("SELECT email FROM users WHERE id=?", uid)?.email);
+const owns = (uid, caseid) =>
+  !!one("SELECT 1 FROM access WHERE uid=? AND caseid=?", uid, caseid) ||
+  tester(uid);
+// Cada cuenta tiene desde que nace un código para cada caso, incluso los futuros.
+// Solo sirve cuando se compra el sobre: ahí pasa a la tabla `codes`.
+const ownCode = (uid, caseid) =>
+  String(
+    Buffer.from(
+      sign(secret, "codigo:" + uid + ":" + caseid),
+      "base64url",
+    ).readUInt32BE() % 100000,
+  ).padStart(5, "0");
+// Sobre pagado cuyo código nadie ha usado: su comprador puede jugar sin esperarlo.
+const unopened = (uid, caseid) =>
+  one(
+    "SELECT c.code,c.orderid FROM codes c JOIN orders o ON o.id=c.orderid WHERE o.uid=? AND c.caseid=? AND o.status='paid' AND c.used IS NULL",
+    uid,
+    caseid,
+  );
 // Un fallo del correo no debe deshacer una compra ni bloquear la respuesta.
 function notify(to, subject, text) {
   if (mailer.ready)
@@ -288,12 +319,12 @@ function notify(to, subject, text) {
 }
 // shortcut: cinco dígitos son 100.000 combinaciones y cada código usado ocupa la suya.
 // Antes de vender miles de sobres hay que alargarlos.
-function newCode(caseid, orderid = null) {
+function newCode(caseid, orderid = null, first = "") {
   for (let i = 0; i < 500; i++)
     if (
       run(
         "INSERT OR IGNORE INTO codes(code,caseid,orderid,created) VALUES(?,?,?,?)",
-        String(randomInt(100000)).padStart(5, "0"),
+        (!i && first) || String(randomInt(100000)).padStart(5, "0"),
         caseid,
         orderid,
         Date.now(),
@@ -327,7 +358,7 @@ function deliver(id, paid) {
       return false;
     const o = one("SELECT * FROM orders WHERE id=?", id);
     if (o.kind === "kit") {
-      newCode(o.caseid, o.id);
+      newCode(o.caseid, o.id, o.uid && ownCode(o.uid, o.caseid));
       run("UPDATE orders SET delivery='Por preparar' WHERE id=?", id);
     } else if (o.uid) grant(o.uid, o.caseid, o.id);
     return o;
@@ -345,7 +376,7 @@ function deliver(id, paid) {
         pesos(done.amount) +
         (auth ? "\nAutorización: " + auth : "") +
         (done.kind === "kit"
-          ? "\n\nTe avisaremos cuando despachemos el sobre. Trae un código para abrir el caso en la app."
+          ? "\n\nTe avisaremos cuando despachemos el sobre. Trae un código para abrir el caso en la app. Si no quieres esperar, entra al catálogo y toca «Jugar ahora»."
           : "\n\nEl caso ya está en tu cuenta: " + origin),
     );
 }
@@ -385,9 +416,10 @@ function catalogFor(uid) {
   const owned = new Set(
     all("SELECT caseid FROM access WHERE uid=?", uid).map((x) => x.caseid),
   );
-  const list = inForce(promos(), Date.now());
+  const list = inForce(promos(), Date.now()),
+    every = tester(uid);
   return all("SELECT * FROM cases ORDER BY id")
-    .filter((row) => row.published || owned.has(row.id))
+    .filter((row) => row.published || every || owned.has(row.id))
     .map((row) => {
       const { solution, trap, truth, falseEnding, culprit, ...c } = JSON.parse(
         row.content,
@@ -396,7 +428,7 @@ function catalogFor(uid) {
         digital: priceOf(c, "digital", list, Date.now()),
         kit: priceOf(c, "kit", list, Date.now()),
       };
-      const available = owned.has(row.id) || !c.price;
+      const available = every || owned.has(row.id) || free(c);
       const card = {
         id: c.id,
         title: c.title,
@@ -419,7 +451,7 @@ function catalogFor(uid) {
             hasCode: !!solution,
             available,
           }
-        : { ...card, available };
+        : { ...card, available, waiting: !!unopened(uid, c.id) };
     });
 }
 const openedBy = (uid, id) =>
@@ -486,13 +518,8 @@ function save(uid, id, b) {
 function openCase(uid, id) {
   const row = one("SELECT * FROM cases WHERE id=?", String(id));
   const c = row && JSON.parse(row.content);
-  const owned = one(
-    "SELECT 1 FROM access WHERE uid=? AND caseid=?",
-    uid,
-    String(id),
-  );
   requireThat(
-    c && (owned || (row.published && !c.price)),
+    c && (owns(uid, c.id) || (row.published && free(c))),
     "El caso ya no está disponible.",
     404,
   );
@@ -516,19 +543,11 @@ function panel(b) {
       [price, kitPrice].every((x) => !x || x >= 50),
       "El mínimo de Webpay es $50. Usa 0 para gratis o sin venta.",
     );
-    transaction(() => {
-      // Quienes ya tenían un caso gratuito lo conservan al pasar a ser pagado.
-      if (row.published && !c.price && price)
-        run(
-          "INSERT OR IGNORE INTO access(uid,caseid) SELECT id,? FROM users",
-          row.id,
-        );
-      run(
-        "UPDATE cases SET content=?,revision=revision+1 WHERE id=?",
-        JSON.stringify({ ...c, price, kitPrice }),
-        row.id,
-      );
-    });
+    run(
+      "UPDATE cases SET content=?,revision=revision+1 WHERE id=?",
+      JSON.stringify({ ...c, price, kitPrice }),
+      row.id,
+    );
   } else if (b.op === "promo") {
     const p = parse(
       promo,
@@ -664,19 +683,37 @@ async function panelMail(b) {
   );
 }
 // shortcut: cada tabla muestra las últimas 500 filas; paginar cuando la tienda crezca.
+const cardsOf = (uid) =>
+  all("SELECT id,content FROM cases ORDER BY id").map((x) => {
+    const kit = one(
+      "SELECT c.code,c.used FROM codes c JOIN orders o ON o.id=c.orderid WHERE o.uid=? AND c.caseid=? ORDER BY c.used IS NOT NULL,o.created DESC",
+      uid,
+      x.id,
+    );
+    return {
+      title: JSON.parse(x.content).title,
+      code: kit?.code ?? ownCode(uid, x.id),
+      state:
+        kit && !kit.used
+          ? "Sobre comprado, sin usar"
+          : owns(uid, x.id)
+            ? "Ya lo tiene"
+            : "Sin comprar",
+    };
+  });
 const panelData = () => ({
   settings: configuration(),
   promos: promos(),
   shown: inForce(promos(), Date.now()).find((p) => !p.coupon)?.id,
   orders: all(
-    "SELECT o.*,u.name,(SELECT code FROM codes WHERE orderid=o.id) AS code FROM orders o LEFT JOIN users u ON u.id=o.uid ORDER BY o.created DESC LIMIT 500",
+    "SELECT o.*,u.name,(SELECT code FROM codes WHERE orderid=o.id) AS code,(SELECT used FROM codes WHERE orderid=o.id) AS used FROM orders o LEFT JOIN users u ON u.id=o.uid ORDER BY o.created DESC LIMIT 500",
   ).map(({ token, ...o }) => ({
     ...o,
     shipping: o.shipping ? JSON.parse(o.shipping) : null,
   })),
   users: all(
     "SELECT u.id,u.name,u.email,u.owner,u.marketing,u.created,u.google IS NOT NULL AS google,(SELECT COUNT(*) FROM orders WHERE uid=u.id AND status='paid') AS orders,(SELECT COALESCE(SUM(amount),0) FROM orders WHERE uid=u.id AND status='paid') AS spent FROM users u ORDER BY u.created DESC LIMIT 500",
-  ),
+  ).map((u) => ({ ...u, cards: cardsOf(u.id) })),
   codes: all(
     "SELECT c.code,c.caseid,c.used,c.created,u.email FROM codes c LEFT JOIN users u ON u.id=c.uid WHERE c.orderid IS NULL ORDER BY c.created DESC,c.code LIMIT 500",
   ),
@@ -771,6 +808,18 @@ async function api(action, req, res, b, ip) {
       mail: mailer.ready,
       webpay: bank.mode,
     };
+  }
+  // Vuelta desde Google a la app instalada: el pase sirve una vez y solo a quien lo pidió.
+  if (action === "google") {
+    limit("access:" + ip, 40);
+    const name = encode(String(b.ticket)),
+      pass = tickets.get(name);
+    tickets.delete(name);
+    requireThat(
+      pass && pass.until > Date.now() && pass.app === encode(String(b.key)),
+      "El ingreso con Google venció. Inténtalo de nuevo.",
+    );
+    return issue(one("SELECT * FROM users WHERE id=?", pass.uid));
   }
   if (action === "forgot") {
     limit("access:" + ip, 40);
@@ -990,11 +1039,26 @@ async function api(action, req, res, b, ip) {
       );
       requireThat(row, "El código no existe o ya se usó.");
       requireThat(
-        !one("SELECT 1 FROM access WHERE uid=? AND caseid=?", uid, row.caseid),
+        !owns(uid, row.caseid),
         "Ya tienes este caso. Puedes regalar el código.",
       );
       grant(uid, row.caseid, row.orderid);
       for (const entry of tries) entry.count--;
+      return true;
+    });
+  }
+  if (action === "play") {
+    // El sobre vale por un acceso: jugar antes gasta su código en esta cuenta.
+    return transaction(() => {
+      const row = unopened(uid, String(b.id));
+      requireThat(row, "No tienes un sobre pendiente de este caso.", 404);
+      run(
+        "UPDATE codes SET uid=?,used=? WHERE code=?",
+        uid,
+        Date.now(),
+        row.code,
+      );
+      grant(uid, String(b.id), row.orderid);
       return true;
     });
   }
@@ -1012,11 +1076,7 @@ async function api(action, req, res, b, ip) {
       kit ? c.kitPrice : c.price,
       "Este producto no está a la venta.",
     );
-    requireThat(
-      kit || !one("SELECT 1 FROM access WHERE uid=? AND caseid=?", uid, c.id),
-      "Ya tienes este caso.",
-      409,
-    );
+    requireThat(kit || !owns(uid, c.id), "Ya tienes este caso.", 409);
     const quote = priceOf(
       c,
       kit ? "kit" : "digital",
@@ -1299,29 +1359,51 @@ async function visit(req, res, url, ip) {
     limit("access:" + ip, 40);
     if (url.pathname === "/google") {
       requireThat(google.ready, "Google aún no está configurado.", 503);
+      // Google no acepta entrar dentro de una app: ella abre el navegador con este dato.
+      const app = url.searchParams.get("app") ?? "";
+      requireThat(!app || /^[0-9a-f]{64}$/.test(app), "Enlace inválido.");
       const { secret, url: to } = google.start(back);
       res.setHeader(
         "Set-Cookie",
-        jar + "=" + secret + attributes + "; Max-Age=600",
+        jar + "=" + secret + "." + app + attributes + "; Max-Age=600",
       );
       redirect(res, to);
       return true;
     }
     if (url.pathname !== "/google/retorno") return false;
-    const key = (req.headers.cookie || "")
-      .split(";")
-      .map((x) => x.trim())
-      .find((x) => x.startsWith(jar + "="))
-      ?.slice(jar.length + 1);
+    const [key, app] = (
+      (req.headers.cookie || "")
+        .split(";")
+        .map((x) => x.trim())
+        .find((x) => x.startsWith(jar + "=")) ?? ""
+    )
+      .slice(jar.length + 1)
+      .split(".");
     res.setHeader("Set-Cookie", jar + "=" + attributes + "; Max-Age=0");
     try {
       const g = await google.finish(
         back,
-        key || "",
+        key,
         url.searchParams.get("code"),
         url.searchParams.get("state"),
       );
-      signIn(googleUser(g), session(req), res);
+      const u = googleUser(g);
+      if (app) {
+        const ticket = random();
+        tickets.set(encode(ticket), {
+          uid: u.id,
+          app,
+          until: Date.now() + 120000,
+        });
+        const link = "cl.blackcypher.app://entrar?clave=" + ticket;
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Refresh", "0; url=" + link);
+        res.end(
+          `<!doctype html><html lang="es"><meta name="viewport" content="width=device-width"><title>Black Cypher</title><body style="margin:0;min-height:100vh;display:grid;place-content:center;gap:20px;text-align:center;background:#0a0a0b;color:#f4f1ea;font:17px/1.5 sans-serif;padding:24px"><p>Listo. Ya puedes volver a la app.</p><a style="background:#b3202c;color:#fff;padding:14px 22px;border-radius:10px;text-decoration:none" href="${link}">Volver a Black Cypher</a></body></html>`,
+        );
+        return true;
+      }
+      signIn(u, session(req), res);
       redirect(res, "/");
     } catch {
       redirect(res, "/?google=error");

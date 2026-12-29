@@ -8,6 +8,7 @@ El servidor guarda cuentas, casos, compras y archivos. Sin él no hay ventas ni 
 
 1. Crea una cuenta en https://render.com con tu GitHub y agrega una tarjeta.
 2. Elige New, Blueprint, el repositorio `blackcypher` y la rama con este archivo. Deja vacías las variables que pida y confirma.
+   En `FREE_EMAILS` escribe tu propio correo si quieres jugar todo sin pagar.
 3. Cuando diga Live, abre la dirección `https://….onrender.com`, crea tu cuenta y copia tu código de investigador.
 4. En la pestaña Shell del servicio ejecuta `node server.mjs owner`, pega el código, revisa tu nombre y correo y escribe CONFIRMAR. Vuelve a entrar y abre `/panel`.
 5. En el panel importa el JSON privado del caso, sube los audios y videos, y completa los datos legales en Ajustes.
@@ -74,6 +75,8 @@ Cada función aparece al definir sus variables en el servidor. No las guardes en
 | Google | GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET | Google Cloud, cliente OAuth web con retorno https://TU-DOMINIO/google/retorno |
 | Correo | MAIL_KEY, MAIL_FROM | Resend, con tu dominio verificado. Ejemplo: Black Cypher <casos@blackcypher.cl> |
 
+| Cuentas que juegan gratis | FREE_EMAILS | Correos separados por coma. Ven y abren todos los casos, también los borradores. Crea esas cuentas antes de abrir el sitio al público: el correo no se verifica al registrarse |
+
 Con Docker usa `--env-file` y un archivo con permisos restringidos. No uses integration en un servidor abierto al público: cualquiera podría comprar con tarjetas de prueba.
 
 La tienda no vende hasta completar los datos legales en Administración → Ajustes. Las devoluciones se hacen en el portal de Transbank y después se registran en Ventas.
@@ -87,6 +90,14 @@ La tienda no vende hasta completar los datos legales en Administración → Ajus
 5. Haz una compra real de $50, revisa el comprobante y devuélvela en el portal de Transbank.
 
 El comprobante muestra comercio, orden, producto, monto, fecha, autorización, tipo de pago, cuotas y los últimos cuatro dígitos. Queda también en Mi Cuenta.
+
+### Google paso a paso
+
+1. En https://console.cloud.google.com crea un proyecto y completa la pantalla de consentimiento como «Externa», con el nombre Black Cypher, tu correo y los enlaces a /privacidad y /terminos.
+2. En Credenciales crea un «ID de cliente de OAuth» de tipo «Aplicación web» con el retorno `https://TU-DOMINIO/google/retorno`. Si cambias de dominio, agrega el nuevo.
+3. Copia el ID y el secreto solo en Render: `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`. Publica la pantalla de consentimiento para que entre cualquiera.
+
+El mismo cliente sirve para la web, Android y Windows: la app abre el navegador y vuelve sola. En iPhone el botón no aparece, porque Apple exige ofrecer también «Iniciar sesión con Apple».
 
 Dentro de las apps de iPhone y Android, Apple y Google exigen su propio sistema de pago para vender contenido digital. Webpay sirve para la web y para los sobres físicos.
 

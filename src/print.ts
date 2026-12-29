@@ -5,6 +5,7 @@ type Native = Window & {
     close(): void;
   };
   BlackCypherPrint?: { print(): void };
+  BlackCypherBrowser?: { open(url: string): void };
   webkit?: {
     messageHandlers?: { blackcypherPrint?: { postMessage(v: string): void } };
   };
@@ -16,6 +17,15 @@ export function printPage() {
   if (app.BlackCypherPrint) app.BlackCypherPrint.print();
   else if (ios) ios.postMessage("");
   else window.print();
+}
+// Google no deja entrar dentro de una app: el ingreso se hace en el navegador del equipo.
+// En iPhone no se ofrece, porque Apple exige sumar «Iniciar sesión con Apple».
+export const canBrowse = !(window as Native).webkit?.messageHandlers
+  ?.blackcypherPrint;
+export function openBrowser(url: string) {
+  const app = (window as Native).BlackCypherBrowser;
+  if (app) app.open(url);
+  else window.open(url);
 }
 // Android no descarga archivos creados por la página: se le entregan por partes.
 export async function saveFile(name: string, blob: Blob) {

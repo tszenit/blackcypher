@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { printPage } from "./print";
+import "./styles/card.css";
 import { Admin } from "./Admin";
-import { Button } from "./ui/base";
+import { Button, Modal } from "./ui/base";
 import { getConfig, message, pesos, request } from "./service";
 
 type Promo = {
@@ -29,6 +32,7 @@ type Order = {
   status: string;
   auth: string | null;
   code: string | null;
+  used: number | null;
   delivery: string;
   tracking: string;
   note: string;
@@ -50,6 +54,7 @@ type Data = {
     created: number | null;
     orders: number;
     spent: number;
+    cards?: { title: string; code: string; state: string }[];
   }[];
   codes: {
     code: string;
@@ -203,7 +208,7 @@ function Prices({ d, run, busy }: { d: Data; run: Run; busy: boolean }) {
       </div>
       <div className="duo">
         <label>
-          Acceso digital (CLP) · 0 es gratis
+          Acceso digital (CLP) · 0 no se vende
           <input
             name="price"
             type="number"
@@ -225,6 +230,9 @@ function Prices({ d, run, busy }: { d: Data; run: Run; busy: boolean }) {
           />
         </label>
       </div>
+      <small>
+        Con los dos en 0 y publicado, el caso es gratis para todas las cuentas.
+      </small>
       <Button type="submit" className="gold self-start" disabled={busy}>
         Guardar precios
       </Button>
@@ -444,11 +452,43 @@ function Promotions({ d, run, busy }: { d: Data; run: Run; busy: boolean }) {
     </>
   );
 }
+// La tarjeta que va dentro del sobre: el código y cómo usarlo.
+function Card({ o }: { o: Order }) {
+  return (
+    <div className="codecard">
+      <strong>BLACK CYPHER</strong>
+      <h2>{o.title}</h2>
+      <p>Tu código para abrir el caso en la app</p>
+      <b>{o.code}</b>
+      <ol>
+        <li>Abre la app Black Cypher o entra a {location.host}.</li>
+        <li>Crea tu cuenta o inicia sesión.</li>
+        <li>En Mi Cuenta escribe este código.</li>
+      </ol>
+      <small>Sirve una sola vez y en una sola cuenta.</small>
+    </div>
+  );
+}
 function Sales({ d, run, busy }: { d: Data; run: Run; busy: boolean }) {
   const [adding, add] = useState(false),
-    [refund, ask] = useState("");
+    [refund, ask] = useState(""),
+    [card, show] = useState<Order>();
   return (
     <>
+      {card && (
+        <Modal title="Tarjeta del sobre" close={() => show(undefined)}>
+          <Card o={card} />
+          <Button className="primary mt-5 w-full" onClick={printPage}>
+            Imprimir o guardar en PDF
+          </Button>
+          {createPortal(
+            <div className="cardprint" aria-hidden>
+              <Card o={card} />
+            </div>,
+            document.body,
+          )}
+        </Modal>
+      )}
       <Button className="primary self-start" onClick={() => add(!adding)}>
         {adding ? "Cerrar registro" : "Registrar pago manual"}
       </Button>
@@ -552,7 +592,11 @@ function Sales({ d, run, busy }: { d: Data; run: Run; busy: boolean }) {
               <p>
                 Código para imprimir en la tarjeta:{" "}
                 <code className="accent">{o.code}</code>
+                {o.used && " · Ya se usó: el caso está abierto en una cuenta."}
               </p>
+              <Button className="self-start" onClick={() => show(o)}>
+                Imprimir tarjeta
+              </Button>
               <div className="duo">
                 <select
                   name="delivery"
@@ -709,6 +753,21 @@ function People({ d, write }: { d: Data; write: (id: string) => void }) {
           {!!u.owner && <Badge on>PROPIETARIO</Badge>}
           {!!u.marketing && <Badge>NOVEDADES</Badge>}
           <Button onClick={() => write(u.id)}>Escribir</Button>
+          {!!u.cards?.length && (
+            <details className="w-full">
+              <summary>Sus códigos</summary>
+              <small className="block my-2">
+                Cada código empieza a funcionar cuando compra el sobre.
+              </small>
+              {u.cards.map((c) => (
+                <div className="row" key={c.title}>
+                  <code>{c.code}</code>
+                  <small className="flex-1">{c.title}</small>
+                  <small>{c.state}</small>
+                </div>
+              ))}
+            </details>
+          )}
         </section>
       ))}
     </>

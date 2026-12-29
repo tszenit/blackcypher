@@ -1,5 +1,6 @@
 // Tienda, promociones, Google, correo y panel contra proveedores falsos locales.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import {
   browser,
@@ -95,6 +96,7 @@ const providers = createServer(async (req, res) => {
 }).listen(39157, "127.0.0.1");
 
 const stop = await serve(port, data.dir, {
+  FREE_EMAILS: "otro@example.org, Vip@Example.org",
   WEBPAY_URL: fake,
   GOOGLE_CLIENT_ID: "cliente",
   GOOGLE_CLIENT_SECRET: "secreto",
@@ -110,7 +112,9 @@ const pay = async (token) =>
     .get("location")
     .replace(/&orden=BC\w+$/, "");
 async function google(who, change = {}) {
-  const start = await visit("/google");
+  const start = await visit(
+    "/google" + (change.app ? "?app=" + change.app : ""),
+  );
   const jar = start.headers.get("set-cookie").split(";")[0];
   const to = new URL(start.headers.get("location"));
   nonce = change.nonce ?? to.searchParams.get("nonce");
@@ -125,6 +129,7 @@ async function google(who, change = {}) {
     .find((x) => !x.startsWith("bc_google"));
   return {
     to: back.headers.get("location"),
+    page: await back.text(),
     call: async (action, body = {}) => {
       const r = await fetch(url + "/api/" + action, {
         method: "POST",
@@ -370,9 +375,55 @@ try {
     method: "Transferencia",
   });
   assert.equal((await card(max, "P1")).available, true);
-  // Un caso gratis que pasa a pagado sigue abierto para quienes ya estaban
-  await panel("price", { id: "G1", price: 4000, kitPrice: 0 });
+  // Al ponerle precio, solo lo conserva quien lo compró. Si se vende solo en sobre, no es gratis
   assert.equal((await card(max, "G1")).available, true);
+  await panel("price", { id: "G1", price: 4000, kitPrice: 0 });
+  assert.equal((await card(max, "G1")).available, false);
+  await panel("price", { id: "G1", price: 0, kitPrice: 4000 });
+  assert.equal((await card(max, "G1")).available, false);
+  assert.equal(
+    (await max("verdict", { id: "G1", person: "Iván Rojas" })).status,
+    404,
+  );
+  await panel("price", { id: "G1", price: 4000, kitPrice: 0 });
+
+  // Cada cuenta nace con un código por caso, que solo sirve si compra el sobre
+  const eli = client(port);
+  await join(eli, "Eli");
+  const codes = async (name) =>
+    (await panel("")).users.find((u) => u.name === name).cards;
+  const [, own] = await codes("Eli");
+  assert.equal(own.title, "Caso P1");
+  assert.match(own.code, /^\d{5}$/);
+  assert.equal(own.state, "Sin comprar");
+  assert.equal((await eli("redeem", { code: own.code })).status, 400);
+  assert.equal((await eli("play", { id: "P1" })).status, 404);
+  const parcel = (await eli("buy", { ...kit, shipping })).body;
+  assert.equal(await pay(parcel.token), "/?pago=sobre");
+  assert.equal((await panel("")).orders[0].code, own.code);
+  assert.equal((await card(eli, "P1")).waiting, true);
+  assert.equal((await card(luz, "P1")).waiting ?? false, false);
+  // Jugar antes de que llegue gasta el código del sobre
+  assert.equal((await eli("play", { id: "P1" })).status, 200);
+  assert.equal((await card(eli, "P1")).available, true);
+  assert.equal((await eli("play", { id: "P1" })).status, 404);
+  assert.equal((await luz("redeem", { code: own.code })).status, 400);
+  assert.equal((await codes("Eli"))[1].state, "Ya lo tiene");
+  await panel("refund", { id: (await panel("")).orders[0].id });
+  assert.equal((await card(eli, "P1")).available, false);
+
+  // La cuenta del dueño juega todo sin pagar, incluso lo que nadie más ve
+  const vip = client(port);
+  await join(vip, "Vip");
+  await ana("admin", { op: "save", data: story("B1", { price: 9000 }) });
+  assert.ok(JSON.stringify(await card(vip, "B1")).includes("TEXTO-PAGADO"));
+  assert.equal((await card(vip, "P1")).available, true);
+  assert.equal(await card(max, "B1"), undefined);
+  assert.equal(
+    (await vip("verdict", { id: "B1", person: "Iván Rojas" })).body.outcome,
+    "won",
+  );
+  step("Códigos por cuenta, jugar sin esperar y cuenta de prueba del dueño");
   // Adivinar códigos se corta rápido y la cuenta queda en espera
   let last;
   for (let i = 0; i < 7; i++) last = await max("redeem", { code: "9" });
@@ -424,7 +475,24 @@ try {
     (await max("login", { email: "max@example.org", password })).status,
     401,
   );
-  step("Google nuevo, enlazado y con respuestas inválidas");
+  // En la app instalada, el pase sirve una vez y solo con la clave de quien partió
+  const key = "a1".repeat(32),
+    app = createHash("sha256").update(key).digest("hex");
+  assert.equal((await visit("/google?app=corta")).status, 400);
+  const inside = async () =>
+    (await google({ sub: "1", email: "g@example.org" }, { app })).page.match(
+      /cl\.blackcypher\.app:\/\/entrar\?clave=(\w+)/,
+    )[1];
+  const device = client(port);
+  assert.equal(
+    (await device("google", { ticket: await inside(), key: "otra" })).status,
+    400,
+  );
+  const ticket = await inside();
+  assert.equal((await device("google", { ticket, key })).status, 200);
+  assert.equal((await device("session")).body.email, "g@example.org");
+  assert.equal((await device("google", { ticket, key })).status, 400);
+  step("Google nuevo, enlazado, desde la app y con respuestas inválidas");
 
   // Correos y recuperación
   mails.length = 0;

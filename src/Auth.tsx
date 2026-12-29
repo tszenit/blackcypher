@@ -19,6 +19,7 @@ import {
   type Profile,
 } from "./service";
 import { LegalLinks } from "./Legal";
+import { canBrowse, openBrowser } from "./print";
 
 const GoogleMark = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
@@ -40,6 +41,20 @@ const GoogleMark = () => (
     />
   </svg>
 );
+// La app abre el navegador con la huella de una clave que solo ella conoce;
+// el pase que vuelve no le sirve a nadie más.
+async function google() {
+  if (!inApp) return location.assign("/google");
+  const hex = (b: Uint8Array) =>
+      Array.from(b, (x) => x.toString(16).padStart(2, "0")).join(""),
+    key = hex(crypto.getRandomValues(new Uint8Array(32)));
+  localStorage.setItem("bc-google", key);
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(key),
+  );
+  openBrowser(location.origin + "/google?app=" + hex(new Uint8Array(hash)));
+}
 // Recuperación de contraseña: pide el correo o, con el enlace recibido, la clave nueva.
 function Recover({ token, back }: { token: string; back: () => void }) {
   const check = usePasswordCheck();
@@ -110,6 +125,23 @@ export function AuthScreen() {
     [error, set] = useState(""),
     [busy, wait] = useState(false),
     [email, changeEmail] = useState("");
+  // La app instalada vuelve del navegador con #google=<pase>.
+  useEffect(() => {
+    const enter = () => {
+      const ticket = location.hash.match(/^#google=([0-9a-f]+)$/)?.[1];
+      if (!ticket) return;
+      history.replaceState(null, "", "/");
+      request<Profile>("google", {
+        ticket,
+        key: localStorage.getItem("bc-google"),
+      })
+        .then(connect)
+        .catch((e) => set(message(e)));
+    };
+    enter();
+    addEventListener("hashchange", enter);
+    return () => removeEventListener("hashchange", enter);
+  }, []);
   const check = usePasswordCheck();
   const [field, mark] = useState("");
   function change() {
@@ -315,10 +347,10 @@ export function AuthScreen() {
                     ? "Crear mi cuenta"
                     : "Entrar a Black Cypher"}
               </Button>
-              {config?.google && !inApp && (
+              {config?.google && (!inApp || canBrowse) && (
                 <>
                   <div className="divider">o</div>
-                  <Button onClick={() => location.assign("/google")}>
+                  <Button onClick={google}>
                     <GoogleMark />
                     Continuar con Google
                   </Button>

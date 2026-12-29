@@ -2,6 +2,7 @@ package cl.blackcypher.app;
 
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -26,6 +27,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state == null) enter(getIntent());
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -43,6 +45,21 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        enter(intent);
+    }
+
+    // Google termina en el navegador y vuelve aquí con un pase de un solo uso.
+    private void enter(Intent intent) {
+        Uri link = intent.getData();
+        String server = getBridge().getServerUrl();
+        if (link == null || server == null || !getPackageName().equals(link.getScheme())) return;
+        String pass = link.getQueryParameter("clave");
+        if (pass != null && pass.matches("[0-9a-f]+")) getBridge().getWebView().loadUrl(server + "/#google=" + pass);
+    }
+
     // La vista web de Android no trae window.print(): src/print.ts llama a este puente.
     // Se agrega antes de cargar la página para que ya exista cuando la app arranque.
     @Override
@@ -50,7 +67,15 @@ public class MainActivity extends BridgeActivity {
         WebView view = findViewById(com.getcapacitor.android.R.id.webview);
         view.addJavascriptInterface(new Printer(view), "BlackCypherPrint");
         view.addJavascriptInterface(new Saver(), "BlackCypherFile");
+        view.addJavascriptInterface(new Browser(), "BlackCypherBrowser");
         super.load();
+    }
+
+    private class Browser {
+        @JavascriptInterface
+        public void open(String url) {
+            if (url.startsWith("https://")) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        }
     }
 
     // Tampoco descarga archivos creados por la página: src/print.ts los entrega por partes.
