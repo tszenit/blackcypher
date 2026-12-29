@@ -133,8 +133,10 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - El código vuelve a tener diez caracteres, en dos grupos de cinco separados por un guion. Mezcla mayúsculas y números y deja fuera 0, O, 1, I y L porque se confunden en papel. Al escribirlo, el guion y las mayúsculas se ponen solos.
 - Se crea y se guarda uno por cuenta y por caso al registrarse o al agregar un caso. Es la clave de la tabla, así que la base no admite dos iguales. Un segundo sobre de la misma cuenta trae otro código y una devolución lo reemplaza.
 - «Ver expediente» aparece solo cuando el caso es de la persona, junto a «Abrir caso» o «Continuar caso». Después de comprar se sugiere imprimir antes de empezar, y «Jugar ahora» deja elegir en vez de entrar directo.
-- Las hojas llevan membrete, timbre rojo, recuadro del caso, tablas con cuadrícula y líneas para notas que llenan lo que sobra de la hoja. Un documento suelto (bloque `verse`) no lleva nada de eso.
+- Las hojas llevan encabezado entre líneas, recuadro del caso, tablas con cuadrícula y líneas para notas que llenan lo que sobra de la hoja. Un documento suelto (bloque `verse`) no lleva nada de eso.
 - El folleto con el código se imprime desde Ventas, negro y dorado, y se dobla por la mitad.
+- La foto de la portada, el sobre dibujado de cada caso y la tarjeta siguen las fotos del dueño del 29-12-2026.
+- `node scripts/empaque.mjs` genera en release/ los artes de imprenta de caja, sobre, sello y tarjeta en medida real.
 - El recorrido público entrega la compra sin cobrar para mostrar el antes y el después.
 - La portada subida en la app Creador o en la vista previa del panel queda en ese equipo: sin servidor no puede llegar a otra app. Con servidor llega sola (tests/expediente.mjs). Mientras tanto se usa «Exportar completo».
-- Pendiente: diseño del sobre y de la caja, a la espera de las imágenes del dueño.
+- Pendiente: confirmar con la imprenta las medidas y el sangrado del empaque.

@@ -22,7 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { BlackCypherLogo, Button, Change, Modal } from "./ui/base";
+import { Button, Change, Modal } from "./ui/base";
 import { stage, useCase, useNav } from "./nav";
 import { label } from "./data/caseSchema";
 import type { Dossier as Data, Ending, Hint } from "./data/caseSchema";
@@ -157,20 +157,15 @@ function Sheets({ items }: { items: Item[] }) {
   return (
     <div className="sheets">
       {items.map((x) => (
-        // El poema es una hoja suelta: no lleva membrete, timbre ni notas.
+        // El poema es una hoja suelta: no lleva membrete ni notas.
         <article
           className="paper sheet"
           key={x.id}
           data-loose={x.blocks.some((b) => b.type === "verse")}
+          data-plan={x.blocks.some((b) => b.type === "plan")}
         >
           <div className="letterhead">
-            <BlackCypherLogo size={34} />
-            <b>Black Cypher</b>
-            <span className="stamp">
-              {x.blocks.some((b) => b.type === "table" || b.type === "plan")
-                ? "Confidencial"
-                : "Copia física"}
-            </span>
+            Black Cypher · Expediente confidencial
           </div>
           <h2>{x.title}</h2>
           <div className="docket">

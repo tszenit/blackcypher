@@ -6,7 +6,7 @@
 }
 .leaflet .face {
   position: relative;
-  aspect-ratio: 105/74;
+  aspect-ratio: 105/70;
   display: grid;
   align-content: center;
   justify-items: center;
@@ -15,38 +15,31 @@
   container-type: inline-size;
 }
 .leaflet .front {
-  background: #111112;
+  background: #17171a;
 }
-.leaflet .front::after {
-  content: "";
-  position: absolute;
-  inset: 4%;
-  border: 1px solid #b8935a;
-  border-radius: 8px;
-}
-.leaflet .front :is(strong, span, b) {
+.leaflet .front :is(strong, b) {
   color: #d1a765;
+  white-space: nowrap;
 }
-.leaflet strong {
-  letter-spacing: 0.08em;
+.leaflet .front svg {
+  width: 30cqw;
+  height: 32cqw;
 }
 .leaflet .front strong {
-  font-size: 7.4cqw;
+  font-size: 7.6cqw;
   font-weight: 760;
-  margin-top: 2cqw;
-}
-.leaflet .front span {
-  font-size: 4.4cqw;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-top: 4cqw;
+  margin: 2cqw 0 1cqw;
 }
 .leaflet .front b {
-  font-size: 11cqw;
-  font-weight: 780;
-  line-height: 1.2;
+  border: 1px solid #000;
+  background: #1f1f23;
+  padding: 0.6cqw 5cqw;
+  font-size: 9.4cqw;
+  font-weight: 700;
+  line-height: 1.25;
   letter-spacing: 0.03em;
-  white-space: nowrap;
 }
 .leaflet .back {
   background: #f6f2e9;

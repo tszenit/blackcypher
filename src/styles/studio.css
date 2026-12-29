@@ -297,7 +297,7 @@ legend {
   gap: 14px;
 }
 .kit-photo {
-  background: url("/sobre.jpg") center 60% / cover;
+  background: url("/sobre.jpg") center / cover;
   border-radius: 10px;
   aspect-ratio: 2;
 }
@@ -461,9 +461,9 @@ body::after {
 .envelope {
   position: relative;
   display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 10px;
+  justify-items: center;
+  align-content: start;
+  container-type: inline-size;
   width: min(62%, 256px);
   aspect-ratio: 1.6;
   border-radius: 5px;
@@ -474,7 +474,34 @@ body::after {
 .product:hover .envelope {
   transform: translateY(-4px) rotate(-1.5deg) scale(1.03);
 }
-.envelope > svg {
+.envelope > :is(svg, b, span) {
+  grid-column: 1;
+}
+.envelope > svg:nth-of-type(2) {
+  width: 14cqw;
+  height: 15cqw;
+  margin-top: 3cqw;
+}
+.envelope > b {
+  width: min-content;
+  overflow-wrap: normal;
+  margin-top: 1cqw;
+  color: #d5d6da;
+  font-family:
+    Playfair Display,
+    serif;
+  font-size: 4.8cqw;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+}
+.envelope .lacre {
+  margin-top: 1cqw;
+  width: 20cqw;
+  height: 20cqw;
+}
+.envelope > svg:first-child {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -493,31 +520,13 @@ body::after {
   background: radial-gradient(circle at 35% 30%, #d92534, #7a1119);
   box-shadow: 0 4px 10px #000a;
 }
-.tower .lacre {
-  background: radial-gradient(circle at 35% 30%, #ffe4a6, #9e7b3b);
-}
 .lacre path {
-  stroke: #ffe4a6;
+  stroke: #4d0a10;
   stroke-width: 6;
   fill: none;
 }
-.lacre path:nth-of-type(-n + 2) {
+.lacre path:nth-of-type(-n + 3) {
   display: none;
-}
-.tower .lacre path {
-  stroke: #241a0b;
-}
-.envelope i {
-  position: absolute;
-  left: 9px;
-  top: 12px;
-  padding: 1px 6px;
-  border: 1px solid #c81e2b99;
-  color: #e8505c;
-  font: 600 9px/1.6 JetBrains Mono Variable;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  transform: rotate(-7deg);
 }
 /* Mide 3:2 y, al costado del texto, crece hasta el alto de la tarjeta. */
 .dossier.portrait {
@@ -613,13 +622,6 @@ body::after {
   color: #e6cf9f;
   font: 600 21px/1.2 Caveat;
 }
-.envelope .hand {
-  position: relative;
-  transform: rotate(-2deg);
-}
-.tower .envelope .hand {
-  transform: rotate(1.5deg);
-}
 .wordmark {
   letter-spacing: 0.16em;
   font-weight: 800;
@@ -658,13 +660,6 @@ body::after {
   }
 }
 @media (max-width: 1023px) {
-  .envelope .hand {
-    font-size: 18px;
-  }
-  .envelope {
-    gap: 4px;
-    padding-bottom: 12px;
-  }
 }
 .steps li {
   display: grid;

@@ -457,9 +457,8 @@ function Card({ o }: { o: Order }) {
   return (
     <div className="leaflet">
       <div className="face front">
-        <BlackCypherLogo size={46} />
-        <strong>BLACK CYPHER</strong>
-        <span>Código personal</span>
+        <BlackCypherLogo />
+        <strong>Código de acceso</strong>
         <b>{o.code}</b>
       </div>
       <div className="face back">

@@ -507,7 +507,7 @@
   width: 100%;
   margin-bottom: 16px;
 }
-/* Papel de expediente: membrete, timbre rojo, título al centro y tablas con cuadrícula. */
+/* Papel de expediente: encabezado entre líneas, título al centro y tablas con cuadrícula. */
 .sheet {
   aspect-ratio: auto;
   white-space: normal;
@@ -518,36 +518,11 @@
   -webkit-print-color-adjust: exact;
 }
 .letterhead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-bottom: 2px solid #171717;
-  padding-bottom: 10px;
-}
-.letterhead svg {
-  margin: 0;
-}
-.letterhead svg path {
-  fill: none;
-  stroke: #171717;
-  stroke-width: 4;
-}
-.letterhead b {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 1.15em;
-}
-.stamp {
-  margin-left: auto;
-  transform: rotate(-5deg);
-  border: 2px solid #b3261e;
-  outline: 1px solid #b3261e;
-  outline-offset: 2px;
-  border-radius: 3px;
-  padding: 3px 10px;
-  color: #b3261e;
-  font-weight: 780;
-  letter-spacing: 0.07em;
+  border-bottom: 1.5px solid #171717;
+  padding-bottom: 6px;
+  font-size: 1.35em;
+  font-weight: 760;
+  text-align: center;
   text-transform: uppercase;
 }
 .docket {
@@ -570,6 +545,7 @@
   display: flex;
   flex-flow: column wrap;
   align-content: flex-start;
+  column-gap: 8px;
 }
 .jot::before {
   content: "";
@@ -598,13 +574,19 @@
   color: #171717;
 }
 .sheet h2 {
-  font-size: 1.6em;
-  font-weight: 780;
+  font-size: 1.2em;
+  font-weight: 720;
   text-align: center;
   text-transform: uppercase;
 }
 .sheet[data-loose="true"] h2 {
+  font-size: 1.6em;
   text-transform: none;
+}
+/* El plano va enmarcado, como una lámina. */
+.sheet[data-plan="true"] {
+  outline: 1.5px solid #171717;
+  outline-offset: -8mm;
 }
 .sheet[data-loose="true"] blockquote {
   margin-inline: auto;

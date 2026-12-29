@@ -49,13 +49,13 @@ function Cover({ c }: { c: CaseSchema }) {
     <div className={"dossier " + c.cover} aria-hidden>
       <div className="envelope">
         <svg viewBox="0 0 256 160" preserveAspectRatio="none">
-          <path d="M0 0 128 84 256 0M0 160 98 64M256 160 158 64" />
+          <path d="M0 0 128 104 256 0M0 160 98 80M256 160 158 80" />
         </svg>
+        <BlackCypherLogo />
+        <b className="serif">Expediente confidencial</b>
         <span className="lacre">
           <BlackCypherLogo size={34} />
         </span>
-        <span className="hand">Expediente {c.id}</span>
-        <i>{c.cover === "tower" ? "Clasificado" : "Reservado"}</i>
       </div>
     </div>
   );
