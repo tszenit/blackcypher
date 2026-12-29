@@ -61,7 +61,14 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS mails(id INTEGER PRIMARY KEY,subject TEXT,audience TEXT,sent INTEGER,total INTEGER,created INTEGER);
 `);
 {
-  // Las bases de la versión 1.1 reciben las columnas nuevas sin perder datos.
+  // Las bases anteriores reciben las columnas nuevas sin perder datos.
+  if (
+    !db
+      .prepare("PRAGMA table_info(orders)")
+      .all()
+      .some((c) => c.name === "receipt")
+  )
+    db.exec("ALTER TABLE orders ADD COLUMN receipt TEXT");
   const known = db.prepare("PRAGMA table_info(users)").all();
   for (const [name, type] of [
     ["google", "TEXT"],
@@ -122,7 +129,11 @@ if (process.argv[2] === "owner") {
 }
 const port = Number(process.env.PORT || 3180);
 const host = process.env.HOST || "127.0.0.1";
-const origin = process.env.APP_ORIGIN || "http://127.0.0.1:" + port;
+// Render entrega su propia dirección mientras no haya un dominio configurado.
+const origin =
+  process.env.APP_ORIGIN ||
+  process.env.RENDER_EXTERNAL_URL ||
+  "http://127.0.0.1:" + port;
 if (
   !origin.startsWith("https://") &&
   !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)
@@ -275,13 +286,22 @@ function newCode(caseid, orderid = null) {
 const grant = (uid, caseid, orderid = null) =>
   run("INSERT OR IGNORE INTO access VALUES(?,?,?)", uid, caseid, orderid);
 // Entrega una sola vez lo comprado, aunque Webpay o el usuario repitan el retorno.
-function deliver(id, auth = "") {
+// Datos que Transbank pide mostrar en el comprobante.
+const receiptOf = (r) => ({
+  type: r.payment_type_code,
+  shares: r.installments_number || 0,
+  each: r.installments_amount || 0,
+  card: r.card_detail?.card_number,
+});
+function deliver(id, paid) {
+  const auth = paid ? String(paid.authorization_code) : "";
   const done = transaction(() => {
     if (
       !run(
-        "UPDATE orders SET status='paid',paid=?,auth=? WHERE id=? AND status='pending'",
+        "UPDATE orders SET status='paid',paid=?,auth=?,receipt=? WHERE id=? AND status='pending'",
         Date.now(),
         auth,
+        paid ? JSON.stringify(receiptOf(paid)) : null,
         id,
       ).changes
     )
@@ -334,7 +354,7 @@ async function settle(o) {
     // Pudo confirmarse antes de un corte: se consulta el estado real.
     result = await bank.status(o.token);
   }
-  if (approved(o, result)) deliver(o.id, String(result.authorization_code));
+  if (approved(o, result)) deliver(o.id, result);
   else if (result.status !== "INITIALIZED")
     run(
       "UPDATE orders SET status='failed' WHERE id=? AND status='pending'",
@@ -889,9 +909,9 @@ async function api(action, req, res, b, ip) {
   }
   if (action === "purchases")
     return all(
-      "SELECT id,title,kind,amount,status,delivery,tracking,created FROM orders WHERE uid=? AND status IN ('paid','refunded') ORDER BY created DESC",
+      "SELECT id,title,kind,amount,status,delivery,tracking,created,paid,auth,receipt FROM orders WHERE uid=? AND status IN ('paid','refunded') ORDER BY created DESC",
       uid,
-    );
+    ).map((o) => ({ ...o, receipt: o.receipt && JSON.parse(o.receipt) }));
   if (action === "catalog") return catalogFor(uid);
   if (action === "redeem") {
     limit("redeem:" + uid, 8, 300000);
@@ -1075,8 +1095,7 @@ async function api(action, req, res, b, ip) {
         );
         requireThat(o, "El pago ya no está pendiente.");
         const result = await bank.status(o.token);
-        if (approved(o, result))
-          deliver(o.id, String(result.authorization_code));
+        if (approved(o, result)) deliver(o.id, result);
         else
           requireThat(
             false,
@@ -1200,7 +1219,7 @@ async function visit(req, res, url, ip) {
         { paid: "aprobado", pending: "pendiente" }[status] ?? "rechazado";
       if (status === "paid" && o.kind === "kit") result = "sobre";
     }
-    redirect(res, "/?pago=" + result);
+    redirect(res, "/?pago=" + result + (o ? "&orden=" + o.id : ""));
     return true;
   }
   if (req.method !== "GET") return false;
@@ -1411,15 +1430,20 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, origin),
       path = url.pathname;
+    // Lo consulta el alojamiento, que no siempre usa el dominio público.
+    if (path === "/salud") return void res.end("ok");
     requireThat(
       req.headers.host === new URL(origin).host,
       "Dominio no autorizado.",
       403,
     );
+    // TRUST_PROXY=1 usa X-Real-IP; también acepta el nombre del encabezado que escribe el proxy.
+    const proxy = process.env.TRUST_PROXY;
     const ip =
-      secure && process.env.TRUST_PROXY === "1" && req.headers["x-real-ip"]
-        ? req.headers["x-real-ip"]
-        : req.socket.remoteAddress;
+      (secure &&
+        proxy &&
+        req.headers[proxy === "1" ? "x-real-ip" : proxy.toLowerCase()]) ||
+      req.socket.remoteAddress;
     if (path.startsWith("/api/")) {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       requireThat(

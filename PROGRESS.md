@@ -93,3 +93,14 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Cada viñeta acepta en el JSON `shot` (cámara), `layers` (capas PNG o WebP transparentes) y `mood` (clima). Sin ellos usa un acercamiento simple.
 - La edición de prueba (test-results/Black-Cypher-app.html) lleva el caso adentro, funciona sin servidor, imprime y recuerda el avance. Se empaqueta con BC_HTML (native/README.md). Contiene las soluciones: solo para gente de confianza y nunca al repositorio.
 - Verificado: TypeScript, las cinco suites, el caso completo en 390, 820 y 1440 px, el visor aislado, la firma y el contenido del APK 1.2.0 y el paquete de escritorio ejecutado en Linux con avance conservado tras cerrar. Sin probar en teléfonos, tablets ni Windows reales, y sin compilar iOS.
+
+## Hito 23 · Cinemática narrada, comprobante de Webpay y servidor listo para publicar (29-12-2026)
+
+- Cada viñeta acepta `voice`, un audio que se sube desde el panel. La viñeta dura lo que dura su voz, el texto aparece a su ritmo y luego pasa a la siguiente; al terminar la última se abre el expediente. Sin audio usa el tiempo de lectura. Un solo reloj maneja voz y corte: pausar, cambiar de aplicación o abrir el aviso de salida detiene ambos y retoma en el mismo segundo.
+- Con movimiento reducido ahora también avanza sola, solo que sin animación. Se agregó lluvia de fondo generada en el equipo.
+- Los audios parten con el clic de «Abrir caso», que es lo que exige iPhone.
+- Comprobante con los datos que pide Transbank al volver del pago y en Mi Cuenta. El rechazo muestra el número de orden.
+- Dockerfile compila desde las fuentes, `render.yaml` describe el servicio, `/salud` responde a la supervisión y el servidor acepta la dirección de Render mientras no haya dominio. La guía está en DESPLIEGUE.md.
+- El caso real se reescribió fuera del repositorio: datos cruzados entre documentos, sin filas marcadas ni conclusiones escritas, y nombres, calles y patentes ficticios.
+- Verificado: TypeScript, las cinco suites, el caso completo en 390, 820 y 1440 px, la cinemática con cuatro audios de duración distinta, la imagen de Docker con disco de otro dueño y la creación de una transacción en el ambiente de prueba real de Transbank.
+- Sin verificar: el pago completo en la página de Transbank, porque su cortafuegos rechaza este entorno; el despliegue en Render; teléfonos y tablets reales, Windows real y compilación de iOS.

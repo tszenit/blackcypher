@@ -1,12 +1,16 @@
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build && npm run bundle
+
 FROM node:24-bookworm-slim
 WORKDIR /app
-COPY dist/index.html dist/atlas.png dist/app.webmanifest dist/icon-192.png dist/icon-512.png dist/sobre.jpg ./dist/
-COPY dist/assets/ ./dist/assets/
-COPY dist/panel/ ./dist/panel/
-COPY release/server.mjs ./
-RUN chmod -R a+rX /app && mkdir -p /data && chown node:node /data
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/release/server.mjs ./
 ENV HOST=0.0.0.0 PORT=3180 DATA_DIR=/data NODE_ENV=production
-VOLUME ["/data"]
 EXPOSE 3180
-USER node
-CMD ["node","server.mjs"]
+# El disco puede llegar con dueño root: se entrega al usuario node y se sigue sin privilegios.
+CMD ["sh","-c","mkdir -p /data && chown -R node:node /data && exec setpriv --reuid=node --regid=node --init-groups node server.mjs"]

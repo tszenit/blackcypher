@@ -28,6 +28,7 @@ export const dossier = schema.parse({
         when: "Lunes, 20:00. Biblioteca",
         text: "La biblioteca cierra. En el tablero falta una llave.",
         media: media("escena-1", "image", "Viñeta 1: el tablero vacío"),
+        voice: media("voz-1", "audio", "Viñeta 1: narración"),
       },
       {
         when: "Martes, 08:10. Tu escritorio",

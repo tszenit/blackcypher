@@ -52,6 +52,10 @@ const providers = createServer(async (req, res) => {
               status: "AUTHORIZED",
               response_code: 0,
               authorization_code: "1213",
+              payment_type_code: "NC",
+              installments_number: 4,
+              installments_amount: 2000,
+              card_detail: { card_number: "6623" },
             },
         p.tamper && { amount: 50 },
       );
@@ -101,7 +105,9 @@ const stop = await serve(port, data.dir, {
 const visit = (path, cookie = "") =>
   fetch(url + path, { redirect: "manual", headers: { Cookie: cookie } });
 const pay = async (token) =>
-  (await visit("/webpay/retorno?token_ws=" + token)).headers.get("location");
+  (await visit("/webpay/retorno?token_ws=" + token)).headers
+    .get("location")
+    .replace(/&orden=BC\w+$/, "");
 async function google(who, change = {}) {
   const start = await visit("/google");
   const jar = start.headers.get("set-cookie").split(";")[0];
@@ -237,9 +243,9 @@ try {
   assert.equal(await pay(altered.token), "/?pago=rechazado");
   const cancelled = (await luz("buy", digital)).body;
   assert.equal(
-    (await visit("/webpay/retorno?TBK_TOKEN=" + cancelled.token)).headers.get(
-      "location",
-    ),
+    (await visit("/webpay/retorno?TBK_TOKEN=" + cancelled.token)).headers
+      .get("location")
+      .replace(/&orden=BC\w+$/, ""),
     "/?pago=anulado",
   );
   // Corte justo después de confirmar: se recupera con la consulta de estado
@@ -253,7 +259,22 @@ try {
   const before = commits;
   assert.equal(await pay(twin.token), "/?pago=rechazado");
   assert.equal(commits, before, "la compra repetida no se cobra");
-  assert.equal((await luz("purchases")).body.length, 1);
+  const [bought, ...rest] = (await luz("purchases")).body;
+  assert.equal(rest.length, 0);
+  assert.equal(bought.auth, "1213");
+  assert.deepEqual(bought.receipt, {
+    type: "NC",
+    shares: 4,
+    each: 2000,
+    card: "6623",
+  });
+  // El alojamiento revisa la salud sin usar el dominio público.
+  assert.equal(
+    await (
+      await fetch(url.replace("127.0.0.1", "localhost") + "/salud")
+    ).text(),
+    "ok",
+  );
   assert.equal((await luz("buy", digital)).status, 409);
   step("Webpay aprobado, rechazado, anulado, alterado y repetido");
 
@@ -454,6 +475,10 @@ try {
       await button(page, "Pagar con Webpay").click();
       await page.getByRole("link", { name: "Autorizar" }).click();
       await page.getByRole("heading", { name: "Mis casos" }).waitFor();
+      await page.getByText("4 de $2.000").waitFor();
+      await page.getByText("terminada en 6623").waitFor();
+      await page.screenshot({ path: `test-results/comprobante-${size}.png` });
+      await fits();
       await button(page, "Catálogo").first().click();
       await item.getByRole("button", { name: "Abrir caso" }).click();
       await page.getByText("TEXTO-PAGADO").first().waitFor();

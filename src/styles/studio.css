@@ -722,3 +722,20 @@ summary.accent {
   cursor: pointer;
   font-weight: 600;
 }
+.receipt-list {
+  margin-top: 12px;
+  max-width: 480px;
+}
+.receipt-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.receipt-list dt {
+  opacity: 0.7;
+}
+.receipt-list dd {
+  text-align: right;
+}

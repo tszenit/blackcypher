@@ -89,6 +89,8 @@ export type Panel = {
   title?: string;
   text: string;
   media: Media;
+  // Narración: la viñeta dura lo que dure este audio.
+  voice?: Media;
   shot?: { from: number[]; to: number[] };
   layers?: { media: Media; to: number[] }[];
   mood?: ("lluvia" | "ventana" | "relampago" | "balizas")[];

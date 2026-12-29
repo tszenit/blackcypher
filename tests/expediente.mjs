@@ -33,6 +33,11 @@ tone.write("data", 36);
 tone.writeUInt32LE(8000, 40);
 for (let i = 0; i < 4000; i++)
   tone.writeInt16LE(Math.sin(i / 3) * i * 7, 44 + i * 2);
+// Tres segundos de narración en silencio.
+const speech = Buffer.alloc(44 + 48000);
+tone.copy(speech, 0, 0, 44);
+speech.writeUInt32LE(48036, 4);
+speech.writeUInt32LE(48000, 40);
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==",
   "base64",
@@ -67,7 +72,7 @@ try {
 
   let saved = await boss("admin", { op: "save", data: dossier });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
-  assert.equal(saved.body[0].files.length, 8);
+  assert.equal(saved.body[0].files.length, 9);
   assert.ok(saved.body[0].files.every((f) => !f.url));
 
   // Archivos: solo el propietario sube, con el formato correcto y desde la misma página
@@ -86,6 +91,7 @@ try {
   assert.equal((await put(boss, "residual", "audio/wav", tone)).status, 200);
   assert.equal((await put(boss, "llamada", "audio/wav", tone)).status, 200);
   assert.equal((await put(boss, "escena-1", "image/png", png)).status, 200);
+  assert.equal((await put(boss, "voz-1", "audio/wav", speech)).status, 200);
   assert.equal((await put(boss, "cam-1", "image/png", png)).status, 200);
   assert.equal(
     (await file(player, "llamada")).status,
@@ -337,13 +343,13 @@ try {
         await page.emulateMedia({ media: null });
       }
       await button(page, "Cerrar").click();
-      // La cinemática parte sola con el título y se detiene; con movimiento reducido
-      // espera a que la persona avance.
+      // La cinemática parte sola con el título, se detiene y sigue donde iba. Con
+      // movimiento reducido también avanza, pero sin animación.
       if (phone) await page.emulateMedia({ reducedMotion: "no-preference" });
       await button(page, "Abrir caso").click();
-      if (phone) await page.locator(".opening").waitFor();
+      await page.locator(".opening").waitFor();
       await page.getByText("La biblioteca cierra.").waitFor();
-      if (phone) await button(page, "Pausar").click();
+      await button(page, "Pausar").click();
       await shot("comic");
       // Volver atrás no saca del caso: primero pregunta
       const ask = page.getByRole("heading", {
@@ -353,7 +359,11 @@ try {
       await ask.waitFor();
       await shot("salir");
       await button(page, "Seguir investigando").click();
-      await button(page, "Siguiente").click();
+      // Al terminar la voz pasa sola a la viñeta siguiente, mucho antes de los 8 s sin voz
+      await button(page, "Reanudar").click();
+      await page
+        .getByText("Llega un sobre con el registro de la noche.")
+        .waitFor({ timeout: 6000 });
       await page.getByText("Pronto subiremos esta imagen.").first().waitFor();
       await button(page, "Abrir expediente").click();
 
@@ -575,7 +585,7 @@ try {
     ),
   });
   await button(page, "Guardar borrador").click();
-  await page.getByText("faltan 7").waitFor();
+  await page.getByText("faltan 8").waitFor();
   const rows = (await boss("admin")).body;
   assert.ok(rows[1].files.find((f) => f.slot === "escena-1").url);
   assert.equal(rows[1].published, false);

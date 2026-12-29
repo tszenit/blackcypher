@@ -11,22 +11,24 @@ import { BlackCypherLogo, Button } from "./ui/base";
 import { Frame, Hero, Money } from "./Hero";
 import { openCase, percent, stage, useCase } from "./nav";
 import { loadCatalog } from "./store";
-import { message, online, pesos, useConfig } from "./service";
+import { message, online, pesos, request, useConfig } from "./service";
 import { Checkout } from "./Checkout";
+import { Receipt, type Purchase } from "./Account";
 
 const results: Record<string, string> = {
   aprobado: "Pago aprobado. El caso ya es tuyo.",
   sobre:
     "Pago aprobado. Prepararemos tu sobre; revisa el despacho en Mi Cuenta.",
-  rechazado: "Webpay rechazó el pago. No se hizo ningún cobro.",
+  rechazado:
+    "Webpay rechazó el pago y no se hizo ningún cobro. Revisa los datos y el cupo de tu tarjeta, o prueba con otra.",
   anulado: "Cancelaste el pago. No se hizo ningún cobro.",
   pendiente:
     "Estamos confirmando tu pago con Webpay. Escríbenos si no aparece en unos minutos.",
 };
 // Webpay vuelve con ?pago=… y el aviso se muestra una sola vez.
-let notice = online
-  ? (results[new URLSearchParams(location.search).get("pago") ?? ""] ?? "")
-  : "";
+const back = new URLSearchParams(online ? location.search : "");
+let notice = results[back.get("pago") ?? ""] ?? "",
+  order = notice && back.get("orden");
 if (notice) history.replaceState(null, "", "/");
 const pill = (o: Offer) =>
   "−" + Math.round((1 - o.total / o.base) * 100) + "% OFF";
@@ -50,11 +52,18 @@ export function Shop({ library }: { library: boolean }) {
   const { user, go } = useCase();
   const [busy, wait] = useState(false),
     [info, set] = useState(notice),
+    [bought, keep] = useState<Purchase>(),
+    [turn] = useState(order),
     [buying, buy] = useState<{ c: CaseSchema; kind: "digital" | "kit" }>();
   const [kit, format] = useState(true);
   const version = useConfig((s) => s.config?.version);
   useEffect(() => {
-    notice = "";
+    notice = order = "";
+    if (turn)
+      request<Purchase[]>("purchases").then(
+        (list) => keep(list.find((o) => o.id === turn)),
+        () => {},
+      );
   }, []);
   useEffect(() => {
     if (version) loadCatalog().catch(() => {});
@@ -123,6 +132,8 @@ export function Shop({ library }: { library: boolean }) {
       {info && (
         <div role="status" className="card accent">
           {info}
+          {turn && !bought && <small className="block">Orden {turn}</small>}
+          {bought && <Receipt o={bought} />}
         </div>
       )}
       {!list.length ? (

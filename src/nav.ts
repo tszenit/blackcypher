@@ -1,3 +1,4 @@
+import { output } from "./sound";
 import { create } from "zustand";
 import {
   catalog,
@@ -87,6 +88,7 @@ export function openCase(c: CaseSchema, page?: Page) {
       },
     },
   });
+  if (!page && c.dossier?.intro) output();
   if (!page && !c.dossier && !old?.started) useNav.setState({ launch: true });
   const last = pages.find((x) => x === old?.page);
   useNav.getState().go(page ?? last ?? firstPage(c), c.id);

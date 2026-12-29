@@ -152,6 +152,7 @@ const dossier = z
         title: text(100).optional(),
         text: text(600),
         media,
+        voice: media.optional(),
         shot: z.object({ from: point, to: point }).optional(),
         layers: z
           .array(

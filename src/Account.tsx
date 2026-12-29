@@ -20,7 +20,7 @@ import { printPage } from "./print";
 import { stage, useCase, useNav } from "./nav";
 import { label } from "./data/caseSchema";
 
-type Purchase = {
+export type Purchase = {
   id: string;
   title: string;
   kind: string;
@@ -29,7 +29,52 @@ type Purchase = {
   delivery: string;
   tracking: string;
   created: number;
+  paid: number | null;
+  auth: string | null;
+  receipt: {
+    type?: string;
+    shares: number;
+    each: number;
+    card?: string;
+  } | null;
 };
+const payments: Record<string, string> = {
+  VD: "Débito",
+  VP: "Prepago",
+  VN: "Crédito, sin cuotas",
+  VC: "Crédito, en cuotas",
+  SI: "Crédito, 3 cuotas sin interés",
+  S2: "Crédito, 2 cuotas sin interés",
+  NC: "Crédito, cuotas sin interés",
+};
+// Webpay ya no muestra su propio comprobante: Transbank pide que lo muestre la tienda.
+export function Receipt({ o }: { o: Purchase }) {
+  const { receipt: r } = o;
+  const rows = [
+    ["Comercio", "Black Cypher"],
+    ["Orden de compra", o.id],
+    [
+      "Producto",
+      o.title + (o.kind === "kit" ? ", sobre físico" : ", acceso digital"),
+    ],
+    ["Monto", pesos(o.amount) + " CLP"],
+    ["Fecha", new Date(o.paid ?? o.created).toLocaleString("es-CL")],
+    ["Código de autorización", o.auth],
+    ["Tipo de pago", r?.type && (payments[r.type] ?? r.type)],
+    ["Cuotas", !!r?.shares && `${r.shares} de ${pesos(r.each)}`],
+    ["Tarjeta", r?.card && "terminada en " + r.card.slice(-4)],
+  ].filter(([, value]) => value);
+  return (
+    <dl className="receipt-list">
+      {rows.map(([name, value]) => (
+        <div key={String(name)}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 function Purchases() {
   const [list, set] = useState<Purchase[]>([]),
     [text, say] = useState("");
@@ -70,7 +115,7 @@ function Purchases() {
       </AccountForm>
       {text && <p role="status">{text}</p>}
       {list.map((o) => (
-        <div className="row" key={o.id}>
+        <div className="row flex-wrap" key={o.id}>
           <div>
             <b>{o.title}</b>
             <small className="block">
@@ -85,6 +130,12 @@ function Purchases() {
             )}
           </div>
           <span>{o.status === "refunded" ? "Devuelto" : pesos(o.amount)}</span>
+          {o.auth && (
+            <details className="w-full">
+              <summary>Ver comprobante</summary>
+              <Receipt o={o} />
+            </details>
+          )}
         </div>
       ))}
     </section>

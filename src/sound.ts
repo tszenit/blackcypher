@@ -16,12 +16,15 @@ export async function load(url: string | undefined, reversed: boolean) {
     peaks: peaks.map((p) => p / loudest),
   };
 }
-async function decode(url: string): Promise<[Float32Array, number]> {
+export async function buffer(url: string) {
   const res = await fetch(url);
   if (!res.ok) throw Error("Audio no disponible.");
-  const audio = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(
+  return new OfflineAudioContext(1, 1, 44100).decodeAudioData(
     await res.arrayBuffer(),
   );
+}
+async function decode(url: string): Promise<[Float32Array, number]> {
+  const audio = await buffer(url);
   return [audio.getChannelData(0).slice(), audio.sampleRate];
 }
 // Siete segundos con el ritmo de una voz detrás de un muro: se nota el habla, no las palabras.
@@ -42,10 +45,47 @@ function murmur() {
   return data;
 }
 let speaker: AudioContext | undefined;
+// Un solo altavoz para toda la app. En iPhone suena sin más toques si partió con uno,
+// por eso se enciende en el clic que abre el caso.
+export function output() {
+  speaker ??= new AudioContext();
+  // Con el teléfono en silencio, la narración se escucha igual que un video.
+  const session = (navigator as { audioSession?: { type: string } })
+    .audioSession;
+  if (session) session.type = "playback";
+  if (speaker.state === "suspended") void speaker.resume();
+  return speaker;
+}
+// Lluvia continua hecha con ruido filtrado. Devuelve su volumen y cómo apagarla.
+export function rain() {
+  const out = output(),
+    noise = out.createBuffer(1, out.sampleRate * 4, out.sampleRate),
+    data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = out.createBufferSource(),
+    filter = out.createBiquadFilter(),
+    level = out.createGain();
+  source.buffer = noise;
+  source.loop = true;
+  filter.type = "lowpass";
+  level.gain.value = 0;
+  source.connect(filter).connect(level).connect(out.destination);
+  source.start();
+  return {
+    // Detrás de una ventana suena más baja y más grave.
+    set(volume: number, tone: number) {
+      level.gain.setTargetAtTime(volume, out.currentTime, 0.5);
+      filter.frequency.setTargetAtTime(tone, out.currentTime, 0.5);
+    },
+    stop() {
+      level.gain.setTargetAtTime(0, out.currentTime, 0.2);
+      source.stop(out.currentTime + 1);
+    },
+  };
+}
 // Un golpe seco sobre madera.
 export function knock(long: boolean) {
-  speaker ??= new AudioContext();
-  if (speaker.state === "suspended") void speaker.resume();
+  const speaker = output();
   const now = speaker.currentTime,
     tone = speaker.createOscillator(),
     level = speaker.createGain();

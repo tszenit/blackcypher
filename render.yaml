@@ -1,0 +1,35 @@
+# Servidor en Render. Se crea una vez con el botón de DESPLIEGUE.md.
+services:
+  - type: web
+    name: blackcypher
+    runtime: docker
+    region: virginia
+    plan: starter
+    numInstances: 1
+    healthCheckPath: /salud
+    # Un cambio en GitHub no llega a los clientes hasta pulsar «Manual Deploy».
+    autoDeployTrigger: "off"
+    disk:
+      name: datos
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: TRUST_PROXY
+        value: cf-connecting-ip
+      # Vacías al comienzo. Se completan en Render, nunca en el repositorio.
+      - key: APP_ORIGIN
+        sync: false
+      - key: WEBPAY_ENV
+        sync: false
+      - key: WEBPAY_CODE
+        sync: false
+      - key: WEBPAY_KEY
+        sync: false
+      - key: MAIL_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

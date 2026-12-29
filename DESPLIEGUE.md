@@ -1,30 +1,37 @@
-# Black Cypher 1.1 · Desplegar una beta privada
+# Black Cypher · Publicar el servidor
 
-Puedes dejar blackcypher.cl para presentar el juego y enlazar descargas. Una opción para el juego compartido es app.blackcypher.cl. El subdominio, el alojamiento y el certificado se configuran fuera de este paquete. Nada se publica al descargarlo.
+El servidor guarda cuentas, casos, compras y archivos. Sin él no hay ventas ni cambios desde el panel. Hay dos caminos: Render, que lo hace casi todo, o una máquina propia con Docker.
 
-## Requisitos
+## Con Render (recomendado)
 
-Usa un servidor con Docker, almacenamiento persistente y un proxy HTTPS. El ZIP de despliegue ya trae el frontend y el servidor compilados. Si partes del código fuente, genera ambos con Node 24 antes de construir la imagen.
+`render.yaml` ya describe el servicio: imagen, disco de 5 GB, revisión de salud y variables. El plan más chico con disco es Starter. Revisa el precio vigente en https://render.com/pricing antes de aceptar.
 
-```sh
-npm ci
-npm run build
-npm run bundle
-```
+1. Crea una cuenta en https://render.com con tu GitHub y agrega una tarjeta.
+2. Elige New, Blueprint, el repositorio `blackcypher` y la rama con este archivo. Deja vacías las variables que pida y confirma.
+3. Cuando diga Live, abre la dirección `https://….onrender.com`, crea tu cuenta y copia tu código de investigador.
+4. En la pestaña Shell del servicio ejecuta `node server.mjs owner`, pega el código, revisa tu nombre y correo y escribe CONFIRMAR. Vuelve a entrar y abre `/panel`.
+5. En el panel importa el JSON privado del caso, sube los audios y videos, y completa los datos legales en Ajustes.
+6. Dominio: en Settings, Custom Domains agrega `app.blackcypher.cl`, copia el registro que indique en donde compraste el dominio y, cuando esté verificado, define `APP_ORIGIN=https://app.blackcypher.cl`. Desde ese momento solo responde esa dirección.
 
-## Instalación
+Un cambio en GitHub no se publica solo: se pulsa Manual Deploy. El disco conserva los datos entre versiones. Comprueba en la cuenta que las copias diarias del disco estén activas y prueba una restauración.
+
+Tras el primer despliegue confirma dos cosas que no se pudieron probar antes: que los intentos fallidos de ingreso de una persona no bloqueen a otra (depende del encabezado `cf-connecting-ip` que pone Render) y que se pueda subir un video de más de 100 MB.
+
+## Con Docker en una máquina propia
+
+La imagen se compila desde las fuentes. Usa almacenamiento persistente y un proxy HTTPS.
 
 1. Configura el DNS de tu subdominio. En estos ejemplos sustituye app.blackcypher.cl por el dominio que controles. Usa un origen HTTPS sin barra final.
-2. Desde la raíz del paquete de despliegue o del proyecto compilado, ejecuta lo siguiente.
+2. Desde la raíz del proyecto, ejecuta lo siguiente.
 
 ```sh
-docker build -t black-cypher:1.1 .
+docker build -t black-cypher .
 docker volume create blackcypher-data
 docker run -d --name blackcypher --restart unless-stopped \
   -p 127.0.0.1:3180:3180 \
   -v blackcypher-data:/data \
   -e APP_ORIGIN=https://app.blackcypher.cl \
-  -e TRUST_PROXY=1 black-cypher:1.1
+  -e TRUST_PROXY=1 black-cypher
 ```
 
 3. Configura el proxy HTTPS en la misma máquina. Ejemplo de bloque para Caddy con DNS listo y puertos 80 y 443 habilitados.
@@ -37,7 +44,7 @@ app.blackcypher.cl {
 }
 ```
 
-Conserva el encabezado Host original. Usa TRUST_PROXY=1 únicamente si el proxy sustituye X-Real-IP con la dirección real del visitante y el backend solo acepta tráfico del proxy. No expongas el puerto 3180 en internet. Usa una sola instancia con volumen persistente. Para una beta cerrada, restringe el acceso al sitio en tu proxy o plataforma a las personas invitadas. El registro propio admite cualquier correo válido y no verifica su titularidad.
+Conserva el encabezado Host original. El servidor responde `/salud` para la supervisión. Si tu proxy informa la dirección en otro encabezado, escribe su nombre en TRUST_PROXY. Usa TRUST_PROXY=1 únicamente si el proxy sustituye X-Real-IP con la dirección real del visitante y el backend solo acepta tráfico del proxy. No expongas el puerto 3180 en internet. Usa una sola instancia con volumen persistente. Para una beta cerrada, restringe el acceso al sitio en tu proxy o plataforma a las personas invitadas. El registro propio admite cualquier correo válido y no verifica su titularidad.
 
 4. Crea tu cuenta en el sitio HTTPS, copia tu código de investigador y ejecuta en el servidor lo siguiente.
 
@@ -70,5 +77,17 @@ Cada función aparece al definir sus variables en el servidor. No las guardes en
 Con Docker usa `--env-file` y un archivo con permisos restringidos. No uses integration en un servidor abierto al público: cualquiera podría comprar con tarjetas de prueba.
 
 La tienda no vende hasta completar los datos legales en Administración → Ajustes. Las devoluciones se hacen en el portal de Transbank y después se registran en Ventas.
+
+### Webpay paso a paso
+
+1. Contrata Webpay Plus en https://www.transbank.cl. Entregan un código de comercio de 12 dígitos.
+2. Con el servidor en línea y sin casos reales a la venta, define `WEBPAY_ENV=integration` y haz dos compras con las tarjetas de prueba de Transbank: una aprobada (VISA 4051 8856 0044 6623, CVV 123, cualquier fecha futura) y una rechazada (Mastercard 5186 0595 5959 0568, CVV 123). El banco de prueba usa RUT 11.111.111-1 y clave 123. Guarda capturas del comprobante y del rechazo, con su número de orden.
+3. Envía el formulario de validación de Transbank con esas capturas y el logo de 130×59 px: https://form.typeform.com/to/ibXdg6Av
+4. Transbank manda la llave secreta por correo. Escríbela solo en Render: `WEBPAY_ENV=production`, `WEBPAY_CODE` y `WEBPAY_KEY`.
+5. Haz una compra real de $50, revisa el comprobante y devuélvela en el portal de Transbank.
+
+El comprobante muestra comercio, orden, producto, monto, fecha, autorización, tipo de pago, cuotas y los últimos cuatro dígitos. Queda también en Mi Cuenta.
+
+Dentro de las apps de iPhone y Android, Apple y Google exigen su propio sistema de pago para vender contenido digital. Webpay sirve para la web y para los sobres físicos.
 
 Los términos y la privacidad quedan en /terminos y /privacidad. Las tiendas de aplicaciones piden esas direcciones.
