@@ -200,7 +200,9 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
     ],
   };
   const owned = new Set(),
-    opened = {};
+    opened = {},
+    progress = {},
+    tries = {};
   const forPlayer = (c) =>
     c.dossier
       ? {
@@ -290,15 +292,34 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
       const { dossier } = rows.find((r) => r.data.id === b.id).data,
         gate = rules.lock(dossier, opened[b.id], b.gate);
       if (!gate) fail("Ese sistema no está disponible.");
-      if (!rules.opens(gate, b)) fail(gate.error);
+      const error = rules.check(gate, b);
+      if (error && gate.digits) {
+        const used = (tries[b.gate] = ((tries[b.gate] ?? 0) % gate.tries) + 1);
+        throw Object.assign(Error(`${error} (${used}/${gate.tries})`), {
+          wait: used === gate.tries ? gate.wait : undefined,
+        });
+      }
+      if (error) fail(error);
       opened[b.id].add(b.gate);
       return { dossier: rules.visible(dossier, opened[b.id]) };
     },
     restart(b) {
       const { dossier } = rows.find((r) => r.data.id === b.id).data;
       opened[b.id] = new Set();
+      delete progress[b.id];
       return { dossier: rules.visible(dossier, opened[b.id]) };
     },
+    save(b) {
+      progress[b.id] = b.data;
+      return { saved: Date.now(), merged: false, data: b.data };
+    },
+    hint: (b) =>
+      rules.hint(
+        rows.find((r) => r.data.id === b.id).data.dossier,
+        opened[b.id],
+        b.found,
+        b.direct,
+      ),
     verdict(b) {
       const c = rows.find((r) => r.data.id === b.id).data;
       if (c.trap && b.code === c.trap)
@@ -362,9 +383,12 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
       const run = actions[String(url).slice(5)];
       return new Response(JSON.stringify(run(JSON.parse(options.body))));
     } catch (error) {
-      return new Response(JSON.stringify({ error: error.message }), {
-        status: 400,
-      });
+      return new Response(
+        JSON.stringify({ error: error.message, wait: error.wait }),
+        {
+          status: 400,
+        },
+      );
     }
   };
 }
@@ -516,7 +540,7 @@ const files = {
 };
 const text = (x) => JSON.stringify(x).replaceAll("<", "\\u003c");
 // Las reglas del servidor se copian tal cual para que el recorrido responda igual.
-const rules = `(()=>{${readFileSync("server/dossier.mjs", "utf8").replaceAll("export ", "")};return{visible,lock,opens,slots}})()`;
+const rules = `(()=>{${readFileSync("server/dossier.mjs", "utf8").replaceAll("export ", "")};return{visible,lock,check,hint,slots}})()`;
 mkdirSync("test-results", { recursive: true });
 const start = (html, cases, files, extend = "") =>
   html.replace(

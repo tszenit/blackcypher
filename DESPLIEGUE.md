@@ -54,7 +54,7 @@ docker exec -it blackcypher node server.mjs owner
 - Haz copias cifradas del volumen completo con la aplicación detenida o usa la función de copias consistentes de SQLite. Prueba una restauración antes de actualizar. Conserva el volumen entre versiones y protege las copias y los JSON de autor.
 - Las sesiones duran siete días. El servidor usa scrypt, cookies HttpOnly y Secure en HTTPS, verificación del origen, límites de solicitudes y control de acceso en cada operación administrativa. Limita también el acceso en el proxy. No registres contraseñas ni cookies.
 - Los avisos explícitos de contraseña incorrecta o correo repetido permiten inferir si una dirección está registrada. Antes de una apertura pública revisa ese riesgo, incorpora verificación y recuperación de correo, segundo factor administrativo, privacidad y condiciones de uso, monitorización y pruebas de restauración.
-- Los avances personales se guardan por dispositivo. Las cuentas, las amistades, los casos y la libreta compartida residen en el servidor. Para un catálogo amplio, separa los audios pesados en almacenamiento de medios y pagina el catálogo antes de crecer.
+- Los avances de los casos con secciones se guardan por dispositivo; los de los expedientes continuos, además, en la cuenta. Las cuentas, las amistades, los casos y la libreta compartida residen en el servidor. Para un catálogo amplio, separa los audios pesados en almacenamiento de medios y pagina el catálogo antes de crecer.
 
 ## Pagos, Google y correo
 

@@ -67,7 +67,7 @@ try {
 
   let saved = await boss("admin", { op: "save", data: dossier });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
-  assert.equal(saved.body[0].files.length, 6);
+  assert.equal(saved.body[0].files.length, 8);
   assert.ok(saved.body[0].files.every((f) => !f.url));
 
   // Archivos: solo el propietario sube, con el formato correcto y desde la misma página
@@ -102,13 +102,13 @@ try {
   const card = async (c) =>
     (await c("catalog")).body.find((x) => x.id === "03");
   const secrets =
-    /TRAMPA-SECRETA|VERDAD-SECRETA|PATIO4|NODO-7|482|alameda|Está en el patio|"person"|"answers"|HM-22","error/;
+    /TRAMPA-SECRETA|VERDAD-SECRETA|PISTA-SECRETA|CLAVE-SECRETA|Marta salió|PATIO4|NODO-7|482|alameda|Está en el patio|"person"|"answers"|HM-22","error/;
   let seen = JSON.stringify(await card(player));
   assert.doesNotMatch(seen, secrets);
   assert.doesNotMatch(
     seen,
-    /residual|cam-1|Diagnóstico/,
-    "los sistemas no se anuncian",
+    /residual|cam-1|Cámaras IP/,
+    "solo se anuncia lo que tiene un aviso",
   );
   assert.equal((await file(player, "residual")).status, 404);
   assert.equal(
@@ -138,19 +138,29 @@ try {
   );
   step("Nada de la solución sale del servidor antes de tiempo");
 
-  const key = (c, gate, value, person) =>
-    c("unlock", { id: "03", gate, value, person });
-  for (const gate of ["audio", "camaras", "remoto", "despacho", "nada"])
-    assert.equal((await key(player, gate, "PATIO4")).status, 404, gate);
+  const key = (c, gate, value, person, point) =>
+    c("unlock", { id: "03", gate, value, person, point });
+  for (const gate of ["camaras", "remoto", "despacho", "nada"])
+    assert.equal((await key(player, gate, "NODO-7")).status, 404, gate);
+  const refused = async (...x) => {
+    const { status, body } = await key(player, ...x);
+    assert.equal(status, 400);
+    return body.error;
+  };
+  assert.equal(await refused("audio", "PATIO4"), "Todavía no se habilita.");
   assert.equal(
-    (await key(player, "informe", "HM-22", "Marta Soto")).status,
-    400,
+    await refused("informe", "MS-10", "Marta Soto", "gancho 4"),
+    "Marta salió a las 19:58.",
   );
+  const wrong = "El registro no sostiene esa acusación.";
+  assert.equal(await refused("informe", "HM-22", "Marta Soto"), wrong);
+  assert.equal(await refused("informe", "MS-10", "Hugo Mena"), wrong);
   assert.equal(
-    (await key(player, "informe", "MS-10", "Hugo Mena")).status,
-    400,
+    await refused("informe", "HM-22", "Hugo Mena", "mesón"),
+    "Falta precisar el lugar.",
   );
-  let now = (await key(player, "informe", "hm 22", "Hugo Mena")).body.dossier;
+  let now = (await key(player, "informe", "hm 22", "Hugo Mena", "el Gancho 4"))
+    .body.dossier;
   assert.equal(now.endings[0].label, "Final 1 / 2");
   assert.deepEqual(
     now.systems.map((s) => s.id),
@@ -170,13 +180,68 @@ try {
     "cada jugador abre lo suyo",
   );
   assert.equal((await key(player, "camaras", "nodo 7")).status, 200);
-  for (const pin of ["111", "222", "333"])
-    assert.equal((await key(player, "remoto", pin)).status, 400);
+  assert.match(await refused("remoto", "111"), /\(1\/3\)$/);
+  assert.match(await refused("remoto", "222"), /\(2\/3\)$/);
+  const third = (await key(player, "remoto", "333")).body;
+  assert.match(third.error, /\(3\/3\)$/);
+  assert.equal(third.wait, 10);
   assert.equal(
     (await key(player, "remoto", "482")).status,
     429,
-    "tres intentos por minuto",
+    "tres intentos y espera",
   );
+
+  // Orientación: la directa llega solo al pedirla y sigue lo que ya se abrió
+  const hint = async (c, found, direct) =>
+    (await c("hint", { id: "03", found, direct })).body;
+  assert.equal((await hint(other, [])).label, "Comienzo");
+  assert.equal(
+    (await hint(other, ["informe"])).label,
+    "Comienzo",
+    "no se finge un avance",
+  );
+  const tip = await hint(other, ["doc:plano"]);
+  assert.deepEqual(
+    [tip.label, tip.direct, tip.more],
+    ["El registro", undefined, true],
+  );
+  assert.match(
+    (await hint(other, ["doc:plano"], true)).direct,
+    /PISTA-SECRETA/,
+  );
+  assert.equal((await hint(player, [])).label, "Después del informe");
+
+  // Guardado: un equipo sigue su versión; dos equipos se unen sin perder nada
+  const draft = (notes, found, hints = []) => ({
+    doc: "plano",
+    solved: false,
+    status: {},
+    notes,
+    found,
+    hints,
+  });
+  const save = (base, data) => player("save", { id: "03", base, data });
+  const first = (await save(undefined, draft("uno", ["intro"]))).body;
+  assert.equal(first.merged, false);
+  const second = (await save(first.saved, draft("dos", ["intro"]))).body;
+  assert.equal(second.data.notes, "dos", "el mismo equipo reemplaza");
+  const joined = (await save(first.saved, draft("tres", ["doc:plano"]))).body;
+  assert.equal(joined.merged, true);
+  assert.equal(joined.data.notes, "dos\n\ntres");
+  assert.deepEqual(joined.data.found, ["intro", "doc:plano"]);
+  assert.equal((await save(1, { notes: 5 })).status, 400);
+  assert.equal(
+    (await save(1, draft("x".repeat(20001), []))).status,
+    400,
+    "límite de la libreta",
+  );
+  assert.equal(
+    (await other("save", { id: "03", data: draft("ajeno", []) })).body.data
+      .notes,
+    "ajeno",
+    "cada cuenta guarda lo suyo",
+  );
+  step("El avance se guarda en la cuenta y la orientación no adelanta nada");
   assert.equal(
     (await player("verdict", { id: "03", person: "Hugo Mena" })).status,
     400,
@@ -184,6 +249,11 @@ try {
   assert.deepEqual(
     (await player("restart", { id: "03" })).body.dossier.endings,
     [],
+  );
+  assert.equal(
+    (await save(undefined, draft("", []))).body.merged,
+    false,
+    "reiniciar borra lo guardado",
   );
   assert.equal((await file(player, "residual")).status, 404);
   step("Las claves abren en orden y reiniciar vuelve a cerrar todo");
@@ -270,9 +340,17 @@ try {
       await button(page, "Abrir el caso").click();
       await page.getByText("La biblioteca cierra.").waitFor();
       await shot("comic");
-      await button(page, "Continuar").click();
+      // Volver atrás no saca del caso: primero pregunta
+      const ask = page.getByRole("heading", {
+        name: "¿Estás seguro de que quieres cerrar el caso?",
+      });
+      await page.goBack();
+      await ask.waitFor();
+      await shot("salir");
+      await button(page, "Seguir investigando").click();
+      await button(page, "Siguiente").click();
       await page.getByText("Pronto subiremos esta imagen.").first().waitFor();
-      await button(page, "Abrir el expediente").click();
+      await button(page, "Abrir expediente").click();
 
       const file = async (name) => {
         const list = button(page, "Expediente");
@@ -297,76 +375,147 @@ try {
       await file("Plano de la sala");
       await button(page, "Archivo").click();
       await page.getByText("La ventana estaba abierta.").waitFor();
-      assert.equal(await page.getByText("Sistemas externos").count(), 0);
+      if (phone) {
+        await page.goBack();
+        await page.locator(".files").waitFor();
+      }
+      await page.goBack();
+      await ask.waitFor();
+      await page.goBack();
+      await ask.waitFor({ state: "detached" });
 
-      await button(
-        page,
-        phone ? "Informe final" : "Emitir informe final",
-      ).click();
-      await page.getByLabel("Hugo Mena").check();
-      await page.getByLabel("Número de tarjeta").fill("MS-10");
-      await button(page, "Transmitir informe").click();
-      await page.getByText("El registro no sostiene esa acusación.").waitFor();
-      await shot("informe");
-      await page.getByLabel("Número de tarjeta").fill("HM-22");
-      await page.getByLabel("Número de tarjeta").press("Enter");
-      await page.getByText("TRAMPA-SECRETA").waitFor();
-      await shot("trampa");
-      await button(page, "Volver al expediente").click();
+      // Implicados, libreta y guardado
+      if (phone) await button(page, "Implicados").click();
+      await page.getByText("Hugo Mena").first().click();
+      await page
+        .getByRole("button", { name: /^Hugo Mena: En revisión/ })
+        .click();
+      await page.getByLabel("Libreta de campo").fill("Gancho 4 vacío");
+      await page.getByText("Traductor Morse").click();
+      await page.getByPlaceholder("..--- ....-").fill("....- ---.. ..---");
+      await page.getByText("Resultado: 482").waitFor();
+      await button(page, "Guardar").click();
+      await page.getByText(/^Guardado a las/).waitFor();
+      await shot("implicados");
+      await button(page, "Orientación").click();
+      await page.getByText("Mira la hora de las 20:31.").waitFor();
+      await button(page, "Solicitar pista directa").click();
+      await page.getByText(/PISTA-SECRETA/).waitFor();
+      await shot("orientacion");
+      await page.goBack();
+      await page.locator(".drawer").waitFor({ state: "detached" });
 
-      await button(page, "Sistemas externos").click();
+      const systems = () =>
+        phone
+          ? button(page, "Sistemas externos").click()
+          : page
+              .locator(".top")
+              .getByRole("button", { name: "Sistemas externos" })
+              .click();
       const enter = async (label, value, send) => {
         await page.getByLabel(label, { exact: true }).fill(value);
         await button(page, send).click();
       };
+      await systems();
       await enter("Clave de sesión", "PATIO4", "Montar archivo");
-      const loud = () =>
-        page.waitForFunction(() => {
-          const bars = [...document.querySelectorAll(".wave i")].map((x) =>
+      await page.getByText("Todavía no se habilita.").waitFor();
+      await button(page, "Cerrar").click();
+      await button(
+        page,
+        phone ? "Informe final" : "Emitir informe final",
+      ).click();
+      await page.getByLabel("Implicado principal").selectOption("Hugo Mena");
+      await enter("Número de tarjeta", "MS-10", "Transmitir informe");
+      await page.getByText("El registro no sostiene esa acusación.").waitFor();
+      await shot("informe");
+      await page.getByLabel("Número de tarjeta").fill("HM-22");
+      await page.getByLabel("Lugar", { exact: true }).fill("gancho 4");
+      await page.getByLabel("Lugar", { exact: true }).press("Enter");
+      await page.getByText("TRAMPA-SECRETA").waitFor();
+      await shot("trampa");
+      await button(page, "Leer «Plano de la sala»").click();
+      await page.getByRole("heading", { name: "Plano de la sala" }).waitFor();
+      await systems();
+      await enter("Clave de sesión", "PATIO4", "Montar archivo");
+      // Al derecho suena la grabación; «Reversa» la da vuelta de verdad.
+      const bars = (rising) =>
+        page.waitForFunction((rising) => {
+          const x = [...document.querySelectorAll(".wave i")].map((x) =>
             parseFloat(x.style.height),
           );
-          return Math.max(...bars) > 50 && [bars[5], bars[66]];
-        });
-      // Por defecto suena al revés; «Reversa» devuelve la grabación original.
-      await loud();
-      let bars = await (await loud()).jsonValue();
-      assert.ok(bars[0] > bars[1], "invertido");
-      await shot("audio");
+          const [a, b] = [x[5], x.at(-6)];
+          return Math.max(...x) > 50 && (rising ? a < b : a > b);
+        }, rising);
+      await button(page, "Reproducir normal").click();
+      await page.getByText("No se entiende.").waitFor();
+      await bars(false);
       await button(page, "Reversa −1×").click();
       await page.getByText("Busca el nodo NODO-7").waitFor();
-      await page.waitForFunction(() => {
-        const bars = [...document.querySelectorAll(".wave i")].map((x) =>
-          parseFloat(x.style.height),
-        );
-        return bars[66] > bars[5];
-      });
+      await bars(true);
+      await shot("audio");
       await button(page, "Ir a Cámaras IP").click();
       await enter("Nodo remoto", "NODO-7", "Conectar");
-      await button(page, "Girar 180°").click();
-      await button(page, "Zoom 2,5×").click();
+      const camera = page.locator(".camera").first();
+      await button(camera, "Rotar 180°").click();
+      await button(camera, "Zoom 2,5×").click();
       assert.match(
-        await page.locator(".lens img").getAttribute("style"),
+        await camera.locator(".lens img").getAttribute("style"),
         /rotate\(180deg\) scale\(2\.5\)/,
       );
       await shot("camaras");
-      await button(page, "Ir a Escritorio remoto").click();
-      await enter("PIN", "482", "Entrar");
+      await button(page, "Cerrar ventana NVR").click();
+      const pin = async (x) => {
+        await page.getByLabel("Dígito 1").click();
+        await page.keyboard.type(x);
+      };
+      await pin("111");
+      await page.getByText("PIN incorrecto. (1/3)").waitFor();
+      await shot("pin");
+      await pin("482");
+      await button(page, "Mensajes").click();
       await page.getByText("Está en el patio.").waitFor();
       await shot("remoto");
-      await button(page, "Central").click();
-      await enter("Dirección", "Alameda 100, Santiago", "Enviar");
+      await button(page, "Enviar dirección al despacho").click();
+      await button(page, "Enviar").click();
       await page.getByText("VERDAD-SECRETA").waitFor();
       await shot("verdad");
-      await button(page, "Volver al expediente").click();
+      await button(page, "Revisar expediente").click();
+      await page.getByText(/^Guardado a las/).waitFor();
+
+      // Otro equipo con la misma cuenta recupera libreta, estados y finales
+      const away = await b.newContext({
+        viewport: page.viewportSize(),
+        storageState: { cookies: await page.context().cookies(), origins: [] },
+      });
+      const second = await away.newPage();
+      await second.goto(url);
+      await button(second, "Catálogo").first().click();
+      await button(second, "Ver expediente").click();
+      await button(second, "Abrir el caso").click();
+      await button(
+        second,
+        phone ? "Implicados" : "Final verdadero 2 / 2",
+      ).waitFor();
+      if (phone) await button(second, "Implicados").click();
+      assert.equal(
+        await second.getByLabel("Libreta de campo").inputValue(),
+        "Gancho 4 vacío",
+      );
+      await away.close();
 
       // Al recargar sigue todo abierto; al reiniciar vuelve al comienzo
       await page.reload();
       await button(page, "Catálogo").first().click();
       await button(page, "Abrir caso").click();
+      if (phone) await button(page, "Expediente").click();
       await button(page, "Final verdadero 2 / 2").waitFor();
-      await button(page, "Reiniciar caso").click();
       await button(page, "Reiniciar").click();
+      await button(page, "Reiniciar ahora").click();
       await page.getByText("La biblioteca cierra.").waitFor();
+      await page.goBack();
+      await ask.waitFor();
+      await button(page, "Cerrar el caso").click();
+      await button(page, "Catálogo").first().waitFor();
       assert.deepEqual(page.errors, []);
       await page.context().close();
     }),
@@ -384,13 +533,13 @@ try {
   ]);
   await page.goto(url + "/panel");
   await button(page, "Casos").click();
-  await page.getByText("faltan 2").click();
+  await page.getByText("faltan 4").click();
   await page
     .getByLabel("Subir Viñeta 2: el sobre")
     .setInputFiles({ name: "b.png", mimeType: "image/png", buffer: png });
-  await page.getByText("falta 1").waitFor();
+  await page.getByText("faltan 3").waitFor();
   await button(page, "Quitar Viñeta 2: el sobre").click();
-  await page.getByText("faltan 2").waitFor();
+  await page.getByText("faltan 4").waitFor();
   await page.screenshot({
     path: "test-results/expediente-panel.png",
     fullPage: true,
@@ -410,7 +559,7 @@ try {
     ),
   });
   await button(page, "Guardar borrador").click();
-  await page.getByText("faltan 5").waitFor();
+  await page.getByText("faltan 7").waitFor();
   const rows = (await boss("admin")).body;
   assert.ok(rows[1].files.find((f) => f.slot === "escena-1").url);
   assert.equal(rows[1].published, false);

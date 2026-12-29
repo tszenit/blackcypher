@@ -1,7 +1,7 @@
 // Precios, promociones, Webpay Plus, Google y correo. Las claves llegan solo por variables de entorno.
 import { createHash, createHmac, randomBytes } from "node:crypto";
 
-export const TERMS = 1;
+export const TERMS = 2;
 const env = process.env;
 
 // Una sola promoción general a la vez: la que termina antes y, si empatan, la más nueva. Los cupones siguen aparte.

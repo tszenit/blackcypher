@@ -74,3 +74,13 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Los recorridos avisan que el visor no imprime y reproducen los audios recién subidos. Si release/expediente-01.json existe, tests/recorrido.mjs genera también Black-Cypher-caso.html, que abre directo en ese caso y es privado.
 - La historia real no está en el repositorio porque es público. Se importa desde un archivo privado.
 - Verificado con cinco suites, el caso real completo a 390, 820 y 1440 px, un PDF de nueve hojas y la compilación Java de Android. Sin probar en equipos físicos. El puente de iOS está escrito y falta compilarlo en un Mac.
+
+## Hito 21 · Expediente según la segunda maqueta, guardado y aviso al salir (29-12-2026)
+
+- El expediente continuo sigue la segunda maqueta del dueño: cómic en tarjeta, tres columnas (diligencias, mesa e implicados), libreta, traductor Morse, orientación en dos niveles, informe con tres factores y computador remoto a pantalla completa con cámaras, PIN y despacho. Superficies con degradados azul glacial y carmesí.
+- El avance se guarda solo un segundo después de cada cambio, en el equipo y en la cuenta, y hay un botón Guardar con la hora del último guardado. Sin conexión queda en el equipo y se reintenta. Si jugaron dos equipos, los avances se unen.
+- El botón Atrás (navegador, Android o la flecha del caso) cierra primero lo que esté abierto y después pregunta antes de cerrar el caso.
+- Las pistas y las respuestas siguen en el servidor. La pista directa llega solo si el jugador la pide.
+- Los términos subieron a la versión 2 porque la privacidad ahora declara que el avance se guarda en la cuenta.
+- Mientras falten los archivos, audios y cámaras usan una señal y un dibujo provisorios.
+- Verificado: TypeScript, las cinco suites, el caso completo en 390, 820 y 1440 px, impresión en PDF, el visor sin red ni almacenamiento y la compilación Java de Android. Sin probar en teléfonos reales ni iOS. Los instaladores anteriores no incluyen estos cambios.

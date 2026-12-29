@@ -2,7 +2,12 @@ import { create } from "zustand";
 import { pbkdf2Async } from "@noble/hashes/pbkdf2.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { online, request, type Profile } from "./service";
-import { catalog, replaceCatalog, type CaseSchema } from "./data/caseSchema";
+import {
+  catalog,
+  replaceCatalog,
+  type CaseSchema,
+  type Hint,
+} from "./data/caseSchema";
 export type Lock = { fails: number; until: number };
 export type RecordData = {
   amount: number;
@@ -16,6 +21,10 @@ export type RecordData = {
   found: string[];
   status: Record<string, string>;
   pin?: Lock;
+  // Expediente continuo: documento abierto, pistas consultadas y última copia en la cuenta.
+  doc?: string;
+  hints?: Hint[];
+  saved?: number;
 };
 export type Account = Profile & {
   hash?: string;

@@ -12,6 +12,7 @@ export const dossier = schema.parse({
     {
       name: "Marta Soto",
       role: "Bibliotecaria",
+      code: "MS-10",
       story: "Cerré a las ocho y dejé la llave en su gancho.",
       media: media("marta", "image", "Retrato de Marta Soto"),
     },
@@ -51,12 +52,16 @@ export const dossier = schema.parse({
         id: "registro",
         title: "Registro de puertas",
         about: "Control de acceso",
+        kind: "Accesos",
+        ref: "REG-02",
+        note: "Tres eventos.",
         print: true,
         blocks: [
           {
             type: "table",
             search: "Busca por hora o nombre",
             columns: ["Hora", "Tarjeta", "Evento"],
+            marked: [1],
             rows: [
               ["19:58", "MS-10", "Salida"],
               ["20:31", "HM-22", "Ingreso"],
@@ -67,6 +72,12 @@ export const dossier = schema.parse({
             type: "facts",
             items: [{ name: "Tablero", text: "El gancho 4 quedó vacío." }],
           },
+          {
+            type: "receipt",
+            title: "Café de la plaza",
+            lines: ["20:10 · Un té"],
+          },
+          { type: "morse", title: "Cifras" },
         ],
       },
       {
@@ -110,13 +121,26 @@ export const dossier = schema.parse({
             type: "verse",
             text: "Lo que falta en el muro\nsuena en el patio.",
             note: "Sin firma",
+            initials: true,
           },
         ],
       },
     ],
     report: {
-      text: "Nombra a la persona y escribe su tarjeta.",
+      text: "Nombra a la persona, su tarjeta y el lugar.",
       label: "Número de tarjeta",
+      others: [
+        {
+          person: "Marta Soto",
+          answers: ["MS-10"],
+          error: "Marta salió a las 19:58.",
+        },
+      ],
+      point: {
+        label: "Lugar",
+        answers: [["gancho", "4"]],
+        error: "Falta precisar el lugar.",
+      },
       person: "Hugo Mena",
       answers: ["HM-22"],
       error: "El registro no sostiene esa acusación.",
@@ -126,13 +150,16 @@ export const dossier = schema.parse({
         lines: ["TRAMPA-SECRETA. Nadie de la biblioteca te contrató."],
         note: "Queda un archivo de audio sin abrir.",
         label: "Final 1 / 2",
+        doc: "plano",
       },
     },
+    station: { name: "PC-7", address: "Equipo 7", clock: "21:00:00" },
     systems: [
       {
         id: "audio",
         title: "Diagnóstico de audio",
         after: "informe",
+        waiting: "Todavía no se habilita.",
         text: "Escribe la clave de sesión.",
         label: "Clave de sesión",
         button: "Montar archivo",
@@ -150,6 +177,7 @@ export const dossier = schema.parse({
         id: "camaras",
         title: "Cámaras IP",
         after: "audio",
+        station: true,
         text: "Escribe el nodo.",
         label: "Nodo remoto",
         button: "Conectar",
@@ -160,7 +188,17 @@ export const dossier = schema.parse({
             {
               name: "CAM-01",
               media: media("cam-1", "video", "Cámara 1"),
-              help: "1 .----",
+              morse: true,
+            },
+            {
+              name: "CAM-02",
+              media: media("cam-2", "video", "Cámara 2"),
+              scene: { type: "knocks", value: "482" },
+            },
+            {
+              name: "CAM-03",
+              media: media("cam-3", "video", "Cámara 3"),
+              scene: { type: "sign", text: "PATIO", small: "Puerta 2" },
             },
           ],
         },
@@ -169,6 +207,8 @@ export const dossier = schema.parse({
         id: "remoto",
         title: "Escritorio remoto",
         after: "camaras",
+        station: true,
+        wait: 10,
         text: "Escribe el PIN.",
         label: "PIN",
         button: "Entrar",
@@ -185,6 +225,16 @@ export const dossier = schema.parse({
                   type: "chat",
                   messages: [
                     { from: "20:50", text: "Está en el patio.", alert: true },
+                  ],
+                },
+                {
+                  type: "facts",
+                  items: [
+                    {
+                      name: "Entrega",
+                      text: "Alameda 100",
+                      send: "Alameda 100, Santiago",
+                    },
                   ],
                 },
               ],
@@ -205,6 +255,21 @@ export const dossier = schema.parse({
             },
           },
         },
+      },
+    ],
+    hints: [
+      { when: [], label: "Comienzo", text: "Lee el registro." },
+      {
+        when: [["doc:registro", "doc:plano"]],
+        label: "El registro",
+        text: "Mira la hora de las 20:31.",
+        direct: "PISTA-SECRETA. Acusa a Hugo Mena.",
+      },
+      {
+        when: [["informe"]],
+        label: "Después del informe",
+        text: "Abre el audio.",
+        direct: "CLAVE-SECRETA. Es el patio con un cuatro.",
       },
     ],
   },

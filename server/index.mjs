@@ -23,6 +23,7 @@ import {
   shipping,
   campaign,
   amount,
+  progress,
 } from "./schema.mjs";
 import {
   TERMS,
@@ -33,7 +34,7 @@ import {
   google,
   sign,
 } from "./commerce.mjs";
-import { visible, lock, opens, slots } from "./dossier.mjs";
+import { visible, lock, check, hint, merge, slots } from "./dossier.mjs";
 
 const root = resolve(process.env.DATA_DIR || "private");
 mkdirSync(resolve(root, "media"), { recursive: true, mode: 0o700 });
@@ -49,6 +50,7 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY,content TEXT NOT NULL,published INTEGER DEFAULT 0,revision INTEGER DEFAULT 1);
  CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,a TEXT,b TEXT,author TEXT,caseid TEXT REFERENCES cases ON DELETE CASCADE,body TEXT,FOREIGN KEY(a,b) REFERENCES links ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS opened(uid TEXT REFERENCES users ON DELETE CASCADE,caseid TEXT REFERENCES cases ON DELETE CASCADE,gate TEXT NOT NULL,PRIMARY KEY(uid,caseid,gate));
+ CREATE TABLE IF NOT EXISTS progress(uid TEXT REFERENCES users ON DELETE CASCADE,caseid TEXT REFERENCES cases ON DELETE CASCADE,data TEXT NOT NULL,saved INTEGER NOT NULL,PRIMARY KEY(uid,caseid));
  CREATE TABLE IF NOT EXISTS files(caseid TEXT REFERENCES cases ON DELETE CASCADE,slot TEXT NOT NULL,type TEXT NOT NULL,size INTEGER NOT NULL,stamp INTEGER NOT NULL,PRIMARY KEY(caseid,slot));
  CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS resets(token TEXT PRIMARY KEY,uid TEXT REFERENCES users ON DELETE CASCADE,expires INTEGER NOT NULL);
@@ -153,8 +155,8 @@ async function valid(p, stored) {
     Buffer.from(await hash(p, stored.split(":")[0])),
   );
 }
-function requireThat(ok, message, status = 400) {
-  if (!ok) throw Object.assign(Error(message), { status });
+function requireThat(ok, message, status = 400, wait) {
+  if (!ok) throw Object.assign(Error(message), { status, wait });
 }
 function parse(validator, input, message) {
   const r = validator.safeParse(input);
@@ -173,7 +175,9 @@ function limit(key, max, ms = 60000) {
     ++entry.count <= max,
     "Demasiados intentos. Espera un momento antes de volver a probar.",
     429,
+    Math.ceil((entry.until - now) / 1000),
   );
+  return entry;
 }
 setInterval(() => {
   for (const [k, v] of limits) if (v.until < Date.now()) limits.delete(k);
@@ -406,6 +410,28 @@ function forPlayer(uid, c) {
         .map((x) => [x.slot, ready[x.slot]]),
     ),
   };
+}
+// Guarda el avance en la cuenta. `base` es la última versión que conoce ese equipo:
+// si otro guardó después, se unen los dos avances en vez de pisar uno.
+function save(uid, id, b) {
+  limit("save:" + uid, 90);
+  let data = parse(progress, b.data, "No pudimos leer tu avance.");
+  const old = one(
+    "SELECT data,saved FROM progress WHERE uid=? AND caseid=?",
+    uid,
+    id,
+  );
+  const merged = !!old && old.saved !== b.base;
+  if (merged) data = merge(JSON.parse(old.data), data);
+  const saved = Math.max(Date.now(), (old?.saved ?? 0) + 1);
+  run(
+    "INSERT OR REPLACE INTO progress VALUES(?,?,?,?)",
+    uid,
+    id,
+    JSON.stringify(data),
+    saved,
+  );
+  return { saved, merged, data };
 }
 function openCase(uid, id) {
   const row = one("SELECT * FROM cases WHERE id=?", String(id));
@@ -954,17 +980,35 @@ async function api(action, req, res, b, ip) {
     run("UPDATE orders SET token=? WHERE id=?", t.token, id);
     return { url: t.url, token: t.token };
   }
-  if (action === "unlock" || action === "restart") {
+  if (["unlock", "restart", "save", "hint"].includes(action)) {
     const c = openCase(uid, b.id);
     requireThat(c.dossier, "Este caso no tiene esa sección.", 404);
-    if (action === "restart")
+    if (action === "save") return save(uid, c.id, b);
+    if (action === "hint") {
+      requireThat(c.dossier.hints, "Este caso no tiene orientación.", 404);
+      const { found: seen } = progress.shape,
+        found = parse(seen, b.found, "No reconocimos tu avance.");
+      return hint(c.dossier, openedBy(uid, c.id), found, b.direct === true);
+    }
+    if (action === "restart") {
       run("DELETE FROM opened WHERE uid=? AND caseid=?", uid, c.id);
-    else {
+      run("DELETE FROM progress WHERE uid=? AND caseid=?", uid, c.id);
+    } else {
       const gate = String(b.gate),
         found = lock(c.dossier, openedBy(uid, c.id), gate);
       requireThat(found, "Ese sistema no está disponible.", 404);
-      limit("gate:" + [uid, c.id, gate], found.tries ?? 10);
-      requireThat(opens(found, b), found.error);
+      const { tries = 10, wait = 60 } = found,
+        entry = limit("gate:" + [uid, c.id, gate], tries, wait * 1000),
+        error = check(found, b);
+      // Al gastar el último intento, la espera se cuenta completa desde ahora.
+      const last = entry.count === tries;
+      if (last) entry.until = Date.now() + wait * 1000;
+      requireThat(
+        !error,
+        error + (found.digits ? ` (${entry.count}/${tries})` : ""),
+        400,
+        last ? wait : undefined,
+      );
       run("INSERT OR IGNORE INTO opened VALUES(?,?,?)", uid, c.id, gate);
     }
     const { dossier, files } = forPlayer(uid, c);
@@ -1379,7 +1423,8 @@ createServer(async (req, res) => {
       const action = path.slice(5);
       const raw = await body(
         req,
-        action === "admin" ? 4000000 : action === "panel" ? 65536 : 8192,
+        { admin: 4000000, panel: 65536, save: 131072, hint: 32768 }[action] ??
+          8192,
       );
       let data;
       try {
@@ -1436,6 +1481,7 @@ createServer(async (req, res) => {
     res.end(
       JSON.stringify({
         error: e.status ? e.message : "No se pudo completar la operación.",
+        wait: e.wait,
       }),
     );
   }

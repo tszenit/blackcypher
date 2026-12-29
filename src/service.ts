@@ -76,7 +76,11 @@ export async function request<T>(
   if (!res.ok) {
     if (res.status === 401 && action !== "login")
       window.dispatchEvent(new Event("session-ended"));
-    throw Error(result.error || "No se pudo completar la operación.");
+    // `wait` son los segundos que faltan cuando el servidor bloquea los intentos.
+    throw Object.assign(
+      Error(result.error || "No se pudo completar la operación."),
+      { wait: result.wait as number | undefined },
+    );
   }
   return result;
 }

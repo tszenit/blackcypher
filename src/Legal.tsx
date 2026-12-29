@@ -122,9 +122,12 @@ function Privacy({ c }: { c?: Config }) {
           Google. No accedemos a tu contraseña ni a tus archivos.
         </p>
         <p>
-          Tu avance y tus notas personales se guardan solo en tu dispositivo. No
-          usamos publicidad ni rastreadores de terceros. Usamos una cookie
-          necesaria para mantener tu sesión.
+          Guardamos en tu cuenta tu avance, los apuntes de tu libreta y las
+          pistas que consultas, para que puedas seguir desde otro equipo. Se
+          borran al reiniciar el caso o al eliminar tu cuenta. En los casos de
+          formato clásico, el avance y las notas personales quedan solo en tu
+          dispositivo. No usamos publicidad ni rastreadores de terceros. Usamos
+          una cookie necesaria para mantener tu sesión.
         </p>
       </Part>
       <Part title="3. Para qué los usamos">

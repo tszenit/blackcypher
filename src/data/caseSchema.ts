@@ -24,23 +24,47 @@ export type Plan = {
 };
 export type Block =
   | { type: "text"; text: string }
-  | { type: "facts"; items: { name: string; text: string }[] }
-  | { type: "table"; search?: string; columns: string[]; rows: string[][] }
+  | {
+      type: "facts";
+      grid?: boolean;
+      items: { name: string; text: string; send?: string }[];
+    }
+  | {
+      type: "table";
+      search?: string;
+      columns: string[];
+      rows: string[][];
+      marked?: number[];
+    }
+  | { type: "receipt"; title: string; lines: string[] }
+  | { type: "morse"; title: string }
   | { type: "mail"; from: string; date: string; subject: string; text: string }
   | {
       type: "chat";
       messages: { from: string; text: string; alert?: boolean }[];
     }
-  | { type: "verse"; text: string; note?: string }
+  | { type: "verse"; text: string; note?: string; initials?: boolean }
   | { type: "media"; media: Media; transcript?: string }
   | Plan;
 export type Ending = {
   tone: "trap" | "truth";
   status: string;
+  title?: string;
   lines: string[];
   note?: string;
   label: string;
+  doc?: string;
 };
+export type Scene =
+  | { type: "knocks"; value: string }
+  | { type: "sign"; text: string; small: string };
+export type Feed = {
+  name: string;
+  media: Media;
+  scene?: Scene;
+  morse?: boolean;
+};
+export type Hint = { label: string; text: string; direct?: string };
 export type External = {
   id: string;
   title: string;
@@ -49,25 +73,36 @@ export type External = {
   button: string;
   digits?: number;
   after?: string;
+  station?: boolean;
   // Llega cuando el servidor acepta la clave.
   content?: {
     audio?: { media: Media; normal: string; reverse: string };
-    cameras?: { name: string; media: Media; help?: string }[];
+    cameras?: Feed[];
     apps?: { name: string; blocks: Block[] }[];
     dispatch?: { name: string; text: string; label: string; button: string };
   };
 };
 export type Dossier = {
-  intro?: { when: string; text: string; media: Media }[];
+  intro?: { when: string; title?: string; text: string; media: Media }[];
   items: {
     id: string;
     title: string;
     about: string;
+    kind?: string;
+    ref?: string;
+    note?: string;
     print?: boolean;
     blocks: Block[];
   }[];
-  report: { text: string; label: string };
+  report: {
+    text: string;
+    label: string;
+    hint?: string;
+    point?: { label: string; hint?: string };
+  };
+  station?: { name: string; address: string; clock: string };
   systems: External[];
+  hints?: boolean;
   endings: Ending[];
 };
 export const kinds = [
@@ -112,7 +147,13 @@ export type CaseSchema = {
   rooms?: { name: string; x: number; y: number; text: string }[];
   base: (Doc & { plan?: boolean })[];
   docs?: (Doc & { secret?: boolean })[];
-  suspects: { name: string; role: string; story: string; media?: Media }[];
+  suspects: {
+    name: string;
+    role: string;
+    code?: string;
+    story: string;
+    media?: Media;
+  }[];
   tracks?: { name: string; reverse?: string; src?: string }[];
   cameras?: { name: string; photo: string }[];
   desktop?: Record<string, string>;

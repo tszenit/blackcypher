@@ -1,65 +1,153 @@
+// Expediente continuo: papeles del sobre, cómic, mesa de trabajo, informe y finales.
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
-  type FormEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
+  Check,
   ChevronLeft,
+  Clapperboard,
+  Compass,
   FileText,
-  LockKeyhole,
   MonitorSmartphone,
-  NotebookPen,
-  Pause,
-  Play,
   Printer,
   RotateCcw,
+  Save,
   Scale,
   Users,
+  X,
 } from "lucide-react";
-import { BlackCypherLogo, Button, Change, Modal } from "./ui/base";
+import { Button, Change, Modal } from "./ui/base";
 import { useCase, useNav } from "./nav";
 import { label } from "./data/caseSchema";
-import type {
-  Block,
-  Dossier as Data,
-  Ending,
-  External,
-  Media,
-  Plan,
-} from "./data/caseSchema";
-import { updateCase } from "./store";
+import type { Dossier as Data, Ending, Hint } from "./data/caseSchema";
+import { useStore, type RecordData } from "./store";
 import { message, request } from "./service";
 import { printPage } from "./print";
-import { load } from "./sound";
+import { Blocks, digits, Morse, Picture, useDossier, useFile } from "./Pieces";
+import { Station, Systems } from "./Station";
 import { Team } from "./Social";
 import "./styles/dossier.css";
 
 type Item = Data["items"][number];
-function useDossier() {
-  const all = useCase();
-  const { id } = all.c;
-  const send = async (action: "unlock" | "restart", data: object = {}) => {
-    const next = await request<{ dossier: Data }>(action, { id, ...data });
-    updateCase(id, next);
-    return next.dossier;
+
+// ---------- Volver atrás sin salir del caso
+let back = () => {};
+// Cada pantalla decide qué hace el botón Atrás del teléfono, del navegador o de Windows.
+function useBack(act: () => void) {
+  useEffect(() => {
+    back = act;
+  });
+}
+function useHistory() {
+  useEffect(() => {
+    const hold = () => history.pushState({ case: true }, "");
+    const pop = () => {
+      hold();
+      back();
+    };
+    hold();
+    addEventListener("popstate", pop);
+    return () => {
+      removeEventListener("popstate", pop);
+      history.back();
+    };
+  }, []);
+}
+
+// ---------- Guardado
+type Progress = Pick<
+  RecordData,
+  "doc" | "solved" | "notes" | "status" | "found"
+> & { hints: Hint[] };
+const snapshot = (r: RecordData): Progress => ({
+  doc: r.doc,
+  solved: r.solved,
+  notes: r.notes.slice(0, 20000),
+  status: r.status,
+  found: r.found,
+  hints: r.hints ?? [],
+});
+// Todo queda de inmediato en el equipo; un segundo después de cada cambio va a la cuenta.
+function useSaving() {
+  const { c, r, patch } = useCase();
+  const { id } = c,
+    email = useStore((s) => s.current);
+  const [state, set] = useState<"" | "saving" | "failed">("saving"),
+    [round, again] = useState(0);
+  const sent = useRef(""),
+    busy = useRef(false),
+    write = useRef(patch);
+  write.current = patch;
+  const text = JSON.stringify(snapshot(r));
+  const save = useCallback(async () => {
+    const live = () => useStore.getState().accounts[email]?.cases[id];
+    const now = live();
+    if (busy.current || !now) return false;
+    busy.current = true;
+    set("saving");
+    const data = snapshot(now);
+    try {
+      const next = await request<{
+        saved: number;
+        merged: boolean;
+        data: Progress;
+      }>("save", { id, base: now.saved, data });
+      const still = live();
+      if (!still) return false;
+      const same = JSON.stringify(snapshot(still)) === JSON.stringify(data);
+      // Si llegó avance de otro equipo mientras se escribía, el próximo guardado lo une.
+      if (!next.merged) write.current({ saved: next.saved });
+      else if (same) write.current({ ...next.data, saved: next.saved });
+      sent.current = JSON.stringify(next.merged && same ? next.data : data);
+      set("");
+      return true;
+    } catch {
+      set("failed");
+      return false;
+    } finally {
+      busy.current = false;
+      again((n) => n + 1);
+    }
+  }, [id, email]);
+  // Al entrar se trae lo que haya en la cuenta.
+  useEffect(() => void save(), [save]);
+  useEffect(() => {
+    if (busy.current || text === sent.current) return;
+    const wait = setTimeout(save, state === "failed" ? 8000 : 1000);
+    return () => clearTimeout(wait);
+  }, [text, round, state, save]);
+  const pending = text !== sent.current;
+  const flush = useRef(() => {});
+  flush.current = () => pending && void save();
+  useEffect(() => {
+    const leave = () => document.hidden && flush.current();
+    document.addEventListener("visibilitychange", leave);
+    return () => {
+      document.removeEventListener("visibilitychange", leave);
+      flush.current();
+    };
+  }, []);
+  const hour = new Date(r.saved ?? 0).toLocaleTimeString("es-CL", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  return {
+    save,
+    failed: state === "failed",
+    note:
+      state === "failed"
+        ? "Sin conexión. Guardado en este equipo"
+        : state === "saving" || pending || !r.saved
+          ? "Guardando…"
+          : "Guardado a las " + hour,
   };
-  return { ...all, d: all.c.dossier!, send };
-}
-function useFile(media?: Media) {
-  const { c } = useCase();
-  return media && c.files?.[media.slot];
-}
-function Soon({ media }: { media: Media }) {
-  const text = {
-    audio: "Pronto subiremos este audio.",
-    image: "Pronto subiremos esta imagen.",
-    video: "Pronto subiremos esta grabación.",
-  }[media.kind];
-  return <p className="soon">{text}</p>;
 }
 
 // ---------- Cómic de apertura
@@ -107,32 +195,17 @@ function Rain() {
   }, [reduce]);
   return <canvas ref={ref} aria-hidden className="drizzle" />;
 }
-function Picture({ media, className }: { media: Media; className?: string }) {
-  const file = useFile(media);
-  return file ? (
-    <img className={className} src={file.url} alt={media.label} />
-  ) : (
-    <Soon media={media} />
-  );
-}
-function Intro() {
-  const { d, c, find } = useDossier();
+function Intro({ close }: { close: () => void }) {
+  const { d, c } = useDossier();
   const [index, set] = useState(0);
   const scenes = d.intro!,
     scene = scenes[index],
     last = index === scenes.length - 1;
-  const next = () => (last ? find("intro") : set(index + 1));
   return (
     <div className="comic">
       <Rain />
       <div className="comic-page">
-        <div className="line">
-          <span>{c.title}</span>
-          <Button className="quiet" onClick={() => find("intro")}>
-            Omitir
-          </Button>
-        </div>
-        <div className="panel-art" onClick={next}>
+        <div className="panel-art">
           {/* Todas las viñetas quedan cargadas para que el corte sea limpio. */}
           {scenes.map((s, i) => (
             <div
@@ -144,289 +217,44 @@ function Intro() {
             </div>
           ))}
         </div>
-        <div className="caption" aria-live="polite">
-          <Change id={String(index)}>
-            <p className="serif">{scene.text}</p>
-            <small>{scene.when}</small>
-          </Change>
-        </div>
-        <div className="line">
-          <span
-            className="strokes"
-            aria-label={`Viñeta ${index + 1} de ${scenes.length}`}
-            role="img"
-          >
-            {scenes.map((s, i) => (
-              <i key={s.media.slot} data-on={i === index} />
-            ))}
-          </span>
-          <Button className="primary" autoFocus onClick={next}>
-            {last ? "Abrir el expediente" : "Continuar"}
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ---------- Contenido de los documentos
-function Sound({
-  media,
-  reversed = false,
-}: {
-  media: Media;
-  reversed?: boolean;
-}) {
-  const file = useFile(media);
-  const audio = useRef<HTMLAudioElement>(null);
-  const [track, set] = useState<{ url: string; peaks: number[] }>(),
-    [failed, fail] = useState(false),
-    [playing, play] = useState(false),
-    [at, move] = useState(0);
-  const url = file?.url;
-  useEffect(() => {
-    if (!url) return;
-    let made = "",
-      gone = false;
-    set(undefined);
-    fail(false);
-    play(false);
-    move(0);
-    load(url, reversed).then(
-      (x) => {
-        if (reversed) made = x.url;
-        if (gone) URL.revokeObjectURL(made);
-        else set(x);
-      },
-      () => gone || fail(true),
-    );
-    return () => {
-      gone = true;
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [url, reversed]);
-  if (!file) return <Soon media={media} />;
-  if (failed)
-    return (
-      <p role="alert">No pudimos abrir este audio. Vuelve a entrar al caso.</p>
-    );
-  const total = audio.current?.duration || 0;
-  const clock = (n: number) =>
-    Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
-  return (
-    <div className="sound">
-      <Button
-        className="play"
-        disabled={!track}
-        aria-label={(playing ? "Pausar " : "Reproducir ") + media.label}
-        onClick={() => {
-          const a = audio.current!;
-          if (playing) a.pause();
-          else a.play().catch(() => fail(true));
-        }}
-      >
-        {playing ? <Pause /> : <Play />}
-      </Button>
-      <div className="wave">
-        {(track?.peaks ?? Array<number>(72).fill(0.08)).map((p, i, all) => (
-          <i
-            key={i}
-            data-on={total > 0 && i / all.length < at / total}
-            style={{ height: Math.max(6, p * 100) + "%" }}
-          />
-        ))}
-        <input
-          type="range"
-          aria-label="Posición del audio"
-          min={0}
-          max={total || 1}
-          step="any"
-          value={at}
-          onChange={(e) => {
-            audio.current!.currentTime = Number(e.target.value);
-            move(Number(e.target.value));
-          }}
-        />
-      </div>
-      <time>{clock(at)}</time>
-      <audio
-        ref={audio}
-        src={track?.url}
-        onPlay={() => play(true)}
-        onPause={() => play(false)}
-        onEnded={() => play(false)}
-        onTimeUpdate={(e) => move(e.currentTarget.currentTime)}
-      />
-    </div>
-  );
-}
-function Table({ block }: { block: Extract<Block, { type: "table" }> }) {
-  const [query, set] = useState("");
-  const plain = (s: string) =>
-    s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const rows = block.rows.filter((r) =>
-    plain(r.join(" ")).includes(plain(query.trim())),
-  );
-  return (
-    <div className="records">
-      {block.search && (
-        <input
-          type="search"
-          aria-label={block.search}
-          placeholder={block.search}
-          value={query}
-          onChange={(e) => set(e.target.value)}
-        />
-      )}
-      <table>
-        <thead>
-          <tr>
-            {block.columns.map((x) => (
-              <th key={x}>{x}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>
-              {r.map((x, j) => (
-                <td key={j}>{x}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!rows.length && <p>No hay registros con ese dato.</p>}
-    </div>
-  );
-}
-function Floor({ plan, paper }: { plan: Plan; paper?: boolean }) {
-  const [index, pick] = useState(-1);
-  const zone = plan.zones[index];
-  return (
-    <div className="floor">
-      <svg
-        viewBox={`0 0 ${plan.width} ${plan.height}`}
-        role="group"
-        aria-label="Plano"
-      >
-        <path className="details" d={plan.details} />
-        <path className="walls" d={plan.walls} />
-        <path className="accents" d={plan.accents} />
-        {plan.zones.map((z, i) => (
-          <g key={z.name} data-on={i === index} onClick={() => pick(i)}>
-            <rect x={z.x} y={z.y} width={z.w} height={z.h} />
-            <text className="number" x={z.x + z.w / 2} y={z.y + z.h / 2}>
-              {i + 1}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <ol className="zones">
-        {plan.zones.map((z, i) => (
-          <li key={z.name}>
-            {paper ? (
-              <p>
-                <b>{z.name}.</b> {z.text}
-              </p>
-            ) : (
-              <button
-                type="button"
-                aria-pressed={i === index}
-                onClick={() => pick(i)}
-              >
-                {z.name}
-              </button>
-            )}
-          </li>
-        ))}
-      </ol>
-      {!paper && (
-        <p className="zone" aria-live="polite">
-          {zone ? (
-            <>
-              <b>{zone.name}.</b> {zone.text}
-            </>
-          ) : (
-            "Toca un recinto para revisar sus accesos."
-          )}
-        </p>
-      )}
-    </div>
-  );
-}
-function Blocks({ blocks, paper }: { blocks: Block[]; paper?: boolean }) {
-  return blocks.map((b, i) => {
-    switch (b.type) {
-      case "text":
-        return <p key={i}>{b.text}</p>;
-      case "facts":
-        return (
-          <dl key={i}>
-            {b.items.map((x) => (
-              <div key={x.name}>
-                <dt>{x.name}</dt>
-                <dd>{x.text}</dd>
-              </div>
-            ))}
-          </dl>
-        );
-      case "table":
-        return (
-          <Table key={i} block={paper ? { ...b, search: undefined } : b} />
-        );
-      case "mail":
-        return (
-          <article key={i} className="mail">
-            <h3>{b.subject}</h3>
-            <small>
-              {b.from}
-              <span>{b.date}</span>
-            </small>
-            <p>{b.text}</p>
-          </article>
-        );
-      case "chat":
-        return (
-          <ul key={i} className="chat">
-            {b.messages.map((m, j) => (
-              <li key={j} data-alert={m.alert}>
-                <small>{m.from}</small>
-                {m.text}
-              </li>
-            ))}
-          </ul>
-        );
-      case "verse":
-        return (
-          <blockquote key={i}>
-            <p className="serif">{b.text}</p>
-            {b.note && <footer>{b.note}</footer>}
-          </blockquote>
-        );
-      case "media":
-        // En papel no hay nada que reproducir.
-        return paper ? null : (
-          <div key={i} className="medium">
-            {b.media.kind === "audio" ? (
-              <Sound media={b.media} />
-            ) : b.media.kind === "video" ? (
-              <Camera name={b.media.label} media={b.media} />
-            ) : (
-              <Picture media={b.media} />
-            )}
-            {b.transcript && (
-              <details>
-                <summary>Leer la transcripción</summary>
-                <p>{b.transcript}</p>
-              </details>
-            )}
+        <div className="caption">
+          <div className="kicker">
+            <span>{scene.when}</span>
+            <span>
+              {String(index + 1).padStart(2, "0")} /{" "}
+              {String(scenes.length).padStart(2, "0")}
+            </span>
           </div>
-        );
-      case "plan":
-        return <Floor key={i} plan={b} paper={paper} />;
-    }
-  });
+          <div aria-live="polite">
+            <Change id={String(index)}>
+              <h1 className="serif">{scene.title ?? c.title}</h1>
+              <p>{scene.text}</p>
+            </Change>
+          </div>
+          <div className="line">
+            <span className="strokes" aria-hidden>
+              {scenes.map((s, i) => (
+                <i key={s.media.slot} data-on={i === index} />
+              ))}
+            </span>
+            <span className="choices">
+              <Button disabled={!index} onClick={() => set(index - 1)}>
+                Anterior
+              </Button>
+              {!last && <Button onClick={close}>Omitir intro</Button>}
+              <Button
+                className="primary"
+                autoFocus
+                onClick={() => (last ? close() : set(index + 1))}
+              >
+                {last ? "Abrir expediente" : "Siguiente"}
+              </Button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // ---------- Papeles del sobre, antes de abrir el caso
@@ -449,6 +277,7 @@ function Sheets({ items }: { items: Item[] }) {
 }
 function Papers() {
   const { d, c, r, enter, go } = useDossier();
+  useBack(() => go("Mis Casos"));
   const [open, show] = useState<Item[]>();
   const papers = d.items.filter((x) => x.print);
   return (
@@ -513,264 +342,6 @@ function Papers() {
   );
 }
 
-// ---------- Sistemas externos
-function Camera({
-  name,
-  media,
-  help,
-}: {
-  name: string;
-  media: Media;
-  help?: string;
-}) {
-  const file = useFile(media);
-  const video = useRef<HTMLVideoElement>(null);
-  const [zoom, scale] = useState(false),
-    [turned, turn] = useState(false),
-    [slow, speed] = useState(false),
-    [paused, stop] = useState(false),
-    [muted, mute] = useState(true);
-  const still = file?.type.startsWith("image/");
-  const style = {
-    transform: `rotate(${turned ? 180 : 0}deg) scale(${zoom ? 2.5 : 1})`,
-  };
-  const toggle = (on: boolean, text: string, act: () => void) => (
-    <Button aria-pressed={on} onClick={act}>
-      {text}
-    </Button>
-  );
-  return (
-    <figure className="camera">
-      <figcaption>
-        {name}
-        <span className="rec">REC</span>
-      </figcaption>
-      <div className="lens">
-        {!file ? (
-          <Soon media={media} />
-        ) : still ? (
-          <img src={file.url} alt={media.label} style={style} />
-        ) : (
-          <video
-            ref={video}
-            src={file.url}
-            aria-label={media.label}
-            style={style}
-            autoPlay
-            loop
-            playsInline
-            muted={muted}
-          />
-        )}
-      </div>
-      <div className="choices" hidden={!file}>
-        {!still && (
-          <>
-            {toggle(paused, paused ? "Seguir" : "Pausar", () => {
-              if (paused) void video.current?.play();
-              else video.current?.pause();
-              stop(!paused);
-            })}
-            {toggle(slow, "0,5×", () => {
-              if (video.current) video.current.playbackRate = slow ? 1 : 0.5;
-              speed(!slow);
-            })}
-            {toggle(!muted, "Sonido", () => mute(!muted))}
-          </>
-        )}
-        {toggle(zoom, "Zoom 2,5×", () => scale(!zoom))}
-        {toggle(turned, "Girar 180°", () => turn(!turned))}
-      </div>
-      {help && (
-        <details>
-          <summary>Tabla de referencia</summary>
-          <p className="font-mono whitespace-pre-wrap">{help}</p>
-        </details>
-      )}
-    </figure>
-  );
-}
-function Key({
-  gate,
-  text,
-  field,
-  button,
-  digits,
-  done,
-}: {
-  gate: string;
-  text: string;
-  field: string;
-  button: string;
-  digits?: number;
-  done: (d: Data) => void;
-}) {
-  const { send } = useDossier();
-  const [error, warn] = useState(""),
-    [busy, wait] = useState(false);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (busy) return;
-    const value = new FormData(e.currentTarget).get("value");
-    wait(true);
-    warn("");
-    try {
-      done(await send("unlock", { gate, value }));
-    } catch (err) {
-      warn(message(err));
-      wait(false);
-    }
-  }
-  return (
-    <form className={"key" + (digits ? " pin-entry" : "")} onSubmit={submit}>
-      {digits && <LockKeyhole size={34} aria-hidden />}
-      <p>{text}</p>
-      <label>
-        {field}
-        <input
-          name="value"
-          required
-          autoComplete="off"
-          autoCapitalize="characters"
-          maxLength={digits ?? 200}
-          inputMode={digits ? "numeric" : undefined}
-          pattern={digits ? `[0-9]{${digits}}` : undefined}
-        />
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <Button type="submit" className="primary" disabled={busy}>
-        {button}
-      </Button>
-    </form>
-  );
-}
-function Desktop({
-  system,
-  done,
-}: {
-  system: External;
-  done: (d: Data) => void;
-}) {
-  const { apps = [], dispatch } = system.content!;
-  const [name, open] = useState(apps[0]?.name ?? dispatch?.name);
-  const app = apps.find((x) => x.name === name);
-  return (
-    <div className="desktop">
-      <div className="icons">
-        {[...apps.map((x) => x.name), dispatch?.name]
-          .filter((x) => x !== undefined)
-          .map((x) => (
-            <Button key={x} aria-pressed={x === name} onClick={() => open(x)}>
-              {x}
-            </Button>
-          ))}
-      </div>
-      <section className="window" aria-label={name}>
-        <h3>{name}</h3>
-        <div className="reading">
-          {app ? (
-            <Blocks key={name} blocks={app.blocks} />
-          ) : (
-            dispatch && (
-              <Key
-                gate="despacho"
-                text={dispatch.text}
-                field={dispatch.label}
-                button={dispatch.button}
-                done={done}
-              />
-            )
-          )}
-        </div>
-      </section>
-    </div>
-  );
-}
-function Systems({
-  back,
-  finish,
-}: {
-  back: () => void;
-  finish: (e: Ending) => void;
-}) {
-  const { d } = useDossier();
-  const [id, open] = useState(d.systems[0].id),
-    [reverse, invert] = useState(false);
-  const system = d.systems.find((s) => s.id === id) ?? d.systems[0];
-  const { audio, cameras, apps } = system.content ?? {};
-  const next = d.systems[d.systems.indexOf(system) + 1];
-  const reached = (fresh: Data) => {
-    const ending = fresh.endings.at(-1);
-    if (ending && fresh.endings.length > d.endings.length) finish(ending);
-  };
-  return (
-    <div className="systems">
-      <Button className="quiet" onClick={back}>
-        <ChevronLeft size={18} />
-        Expediente
-      </Button>
-      <h1>Sistemas externos</h1>
-      <div className="system-tabs">
-        {d.systems.map((s) => (
-          <Button
-            key={s.id}
-            aria-pressed={s === system}
-            onClick={() => open(s.id)}
-          >
-            {s.title}
-          </Button>
-        ))}
-      </div>
-      {!system.content ? (
-        <Key
-          key={system.id}
-          gate={system.id}
-          text={system.text}
-          field={system.label}
-          button={system.button}
-          digits={system.digits}
-          done={reached}
-        />
-      ) : (
-        <>
-          {audio && (
-            <div className="reading">
-              <h2>{audio.media.label}</h2>
-              <Sound media={audio.media} reversed={!reverse} />
-              <div className="choices">
-                <Button aria-pressed={!reverse} onClick={() => invert(false)}>
-                  Normal 1×
-                </Button>
-                <Button aria-pressed={reverse} onClick={() => invert(true)}>
-                  Reversa −1×
-                </Button>
-              </div>
-              <p className={reverse ? "heard" : ""} aria-live="polite">
-                {reverse ? audio.reverse : audio.normal}
-              </p>
-            </div>
-          )}
-          {cameras && (
-            <div className="cameras">
-              {cameras.map((x) => (
-                <Camera key={x.name} {...x} />
-              ))}
-            </div>
-          )}
-          {(apps || system.content.dispatch) && (
-            <Desktop key={system.id} system={system} done={reached} />
-          )}
-          {next && (
-            <Button className="onward" onClick={() => open(next.id)}>
-              Ir a {next.title}
-            </Button>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
 // ---------- Finales
 function Final({
   ending,
@@ -791,11 +362,10 @@ function Final({
     dialog.scrollTop = 0;
     return () => dialog.close();
   }, []);
-  const pace = reduce ? 0 : 1.4;
   const shown = (i: number) => ({
     initial: reduce ? false : { opacity: 0, y: 8 },
     animate: { opacity: 1, y: 0 },
-    transition: { delay: 0.9 + i * pace, duration: 0.9 },
+    transition: { delay: 0.7 + i * 0.7, duration: 0.8 },
   });
   return (
     <dialog
@@ -809,31 +379,128 @@ function Final({
       }}
     >
       <div>
+        <p className="kicker">{ending.label}</p>
         <p className="status">{ending.status}</p>
+        {ending.title && <h1 className="serif">{ending.title}</h1>}
         {ending.lines.map((x, i) => (
-          <motion.p key={i} className="serif" {...shown(i)}>
+          <motion.p key={i} {...shown(i)}>
             {x}
           </motion.p>
         ))}
         {ending.note && (
-          <motion.p {...shown(ending.lines.length)}>{ending.note}</motion.p>
+          <motion.p className="aside" {...shown(ending.lines.length)}>
+            {ending.note}
+          </motion.p>
         )}
-        <motion.div className="line" {...shown(ending.lines.length + 1)}>
-          <b>{ending.label}</b>
-          <span className="choices">{children}</span>
+        <motion.div className="choices" {...shown(ending.lines.length + 0.5)}>
+          {children}
         </motion.div>
       </div>
     </dialog>
   );
 }
 
-// ---------- Escritorio del investigador
+// ---------- Orientación
+function Orientation({ close }: { close: () => void }) {
+  const { c, r, patch } = useDossier();
+  const [now, set] = useState<Hint & { more: boolean }>(),
+    [error, warn] = useState("");
+  const ref = useRef<HTMLDialogElement>(null);
+  async function ask(direct: boolean) {
+    warn("");
+    try {
+      const next = await request<Hint & { more: boolean }>("hint", {
+        id: c.id,
+        found: r.found,
+        direct,
+      });
+      const past = r.hints ?? [],
+        same = past.find((h) => h.label === next.label);
+      set(next);
+      patch({
+        hints: [
+          {
+            label: next.label,
+            text: next.text,
+            direct: next.direct ?? same?.direct,
+          },
+          ...past.filter((h) => h !== same),
+        ],
+      });
+    } catch (err) {
+      warn(message(err));
+    }
+  }
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    void ask(false);
+    return () => dialog.close();
+  }, []);
+  const clue = r.hints?.find((h) => h.label === now?.label)?.direct,
+    past = r.hints?.filter((h) => h.label !== now?.label) ?? [];
+  return (
+    <dialog
+      ref={ref}
+      className="drawer"
+      aria-label="Orientación pericial"
+      onClick={(e) => e.target === ref.current && close()}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      <div>
+        <div className="line">
+          <h2 className="serif">Orientación pericial</h2>
+          <Button className="quiet" aria-label="Cerrar" onClick={close}>
+            <X size={20} />
+          </Button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {now && (
+          <>
+            <p className="kicker">{now.label}</p>
+            <p className="tip">{now.text}</p>
+            {clue ? (
+              <p className="tip direct">{clue}</p>
+            ) : (
+              now.more && (
+                <Button onClick={() => ask(true)}>
+                  Solicitar pista directa
+                </Button>
+              )
+            )}
+          </>
+        )}
+        {past.length > 0 && (
+          <details>
+            <summary>Notas consultadas antes ({past.length})</summary>
+            {past.map((h) => (
+              <div key={h.label} className="past">
+                <b>{h.label}</b>
+                <p>{h.text}</p>
+                {h.direct && <p>{h.direct}</p>}
+              </div>
+            ))}
+          </details>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+// ---------- Implicados y libreta
+const statuses = ["En revisión", "Coartada verificada", "Inconsistencia"];
 function Person({
   s,
 }: {
   s: ReturnType<typeof useDossier>["c"]["suspects"][number];
 }) {
+  const { r, patch } = useDossier();
   const file = useFile(s.media);
+  const status = r.status[s.name] ?? statuses[0],
+    at = statuses.indexOf(status);
   return (
     <details className="person-card">
       <summary>
@@ -851,40 +518,119 @@ function Person({
         <b>
           {s.name}
           <small>{s.role}</small>
+          {s.code && <small className="mono">{s.code}</small>}
         </b>
+        <i data-status={at} aria-hidden />
       </summary>
       <p>{s.story}</p>
+      <Button
+        className="state"
+        data-status={at}
+        aria-label={`${s.name}: ${status}. Cambiar`}
+        onClick={() =>
+          patch({
+            status: { ...r.status, [s.name]: statuses[(at + 1) % 3] },
+          })
+        }
+      >
+        {status}
+      </Button>
     </details>
   );
 }
-type View = "list" | "doc" | "people" | "systems";
+function Notebook() {
+  const { c, r, patch } = useDossier();
+  const [code, set] = useState("");
+  const read = code
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((x) => {
+      const i = digits.indexOf(x.replaceAll("·", ".").replaceAll("—", "--"));
+      return i < 0 ? "?" : i;
+    })
+    .join("");
+  return (
+    <div className="notebook">
+      <label>
+        Libreta de campo
+        <textarea
+          rows={6}
+          maxLength={20000}
+          value={r.notes}
+          placeholder="Anota horarios, credenciales, coartadas o códigos…"
+          onChange={(e) => patch({ notes: e.target.value })}
+        />
+      </label>
+      <details>
+        <summary>Traductor Morse (0–9)</summary>
+        <label>
+          Puntos y rayas, con un espacio entre cifras
+          <input
+            className="mono"
+            value={code}
+            placeholder="..--- ....-"
+            autoComplete="off"
+            autoCorrect="off"
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+        <output className="mono">Resultado: {read || "—"}</output>
+        <Morse />
+      </details>
+      {c.category === "Cooperativo" && <Team />}
+    </div>
+  );
+}
+
+// ---------- Escritorio del investigador
+type View = "list" | "doc" | "people";
+type Sheet = "" | "report" | "restart" | "leave" | "systems";
 function Desk() {
   const { d, c, r, find, patch, go, send } = useDossier();
+  const { save, note, failed } = useSaving();
   const [view, look] = useState<View>("list"),
-    [id, read] = useState(d.items[0].id),
-    [sheet, open] = useState<"notes" | "report" | "restart" | "">(""),
+    [sheet, open] = useState<Sheet>(""),
+    [station, enter] = useState(false),
+    [orienting, orient] = useState(false),
+    [replay, play] = useState(false),
     [ending, finish] = useState<Ending>(),
     [error, warn] = useState(""),
-    [busy, wait] = useState(false);
-  const item = d.items.find((x) => x.id === id) ?? d.items[0];
-  const place = d.items.indexOf(item);
+    [busy, wait] = useState(false),
+    [stamped, stamp] = useState(false);
+  const item = d.items.find((x) => x.id === r.doc) ?? d.items[0],
+    place = d.items.indexOf(item);
+  const intro = !!d.intro && (replay || !r.found.includes("intro"));
   const top = useRef<HTMLDivElement>(null);
   const show = (v: View) => {
     look(v);
     window.scrollTo(0, 0);
   };
   const choose = (x: Item) => {
-    read(x.id);
     find("doc:" + x.id);
+    patch({ doc: x.id });
     show("doc");
+    top.current?.scrollTo(0, 0);
     top.current?.focus({ preventScroll: true });
   };
   const close = () => {
     open("");
     warn("");
   };
+  useBack(() => {
+    if (sheet === "leave") return close();
+    if (orienting) return orient(false);
+    if (ending) return finish(undefined);
+    if (sheet) return close();
+    if (station) return enter(false);
+    if (replay) return play(false);
+    if (!intro && view !== "list" && matchMedia("(max-width: 720px)").matches)
+      return show("list");
+    open("leave");
+  });
   const reached = (e: Ending) => {
     close();
+    enter(false);
     if (e.tone === "truth") patch({ solved: true });
     finish(e);
   };
@@ -903,160 +649,253 @@ function Desk() {
   const restart = () =>
     run(async () => {
       await send("restart");
-      patch({ found: [], notes: "", solved: false });
+      patch({
+        found: [],
+        notes: "",
+        solved: false,
+        status: {},
+        doc: undefined,
+        hints: [],
+        saved: undefined,
+      });
+      close();
+      finish(undefined);
+      show("list");
     });
-  const lastEnding = d.endings.at(-1);
+  const keep = async () => {
+    if (!(await save())) return;
+    stamp(true);
+    setTimeout(() => stamp(false), 1800);
+  };
+  const last = d.endings.at(-1),
+    waiting = !!d.endings.length && !d.systems[0]?.content;
   const phone: [View, string, typeof Users][] = [
     ["list", "Expediente", FileText],
     ["people", "Implicados", Users],
   ];
-  // En el teléfono los sistemas van en la barra de abajo, donde hay espacio para el nombre.
-  if (d.systems.length)
-    phone.push(["systems", "Sistemas externos", MonitorSmartphone]);
+  const { point } = d.report;
   return (
     <>
-      <div className="top" role="banner">
-        <Button
-          className="quiet"
-          aria-label="Volver a mis casos"
-          onClick={() => go("Mis Casos")}
-        >
-          <ChevronLeft size={20} />
-        </Button>
-        <BlackCypherLogo size={30} />
-        <strong>{c.title}</strong>
-        {lastEnding && (
-          <Button className="quiet reached" onClick={() => finish(lastEnding)}>
-            {lastEnding.label}
-          </Button>
-        )}
-        <span className="tools">
-          {d.systems.length > 0 && (
-            <Button
-              className="quiet not-phone"
-              aria-pressed={view === "systems"}
-              onClick={() => show("systems")}
-            >
-              <MonitorSmartphone size={18} />
-              <span>Sistemas externos</span>
-            </Button>
-          )}
-          <Button className="quiet" onClick={() => open("notes")}>
-            <NotebookPen size={18} />
-            <span>Notas</span>
-          </Button>
-          <Button className="quiet" onClick={() => open("restart")}>
-            <RotateCcw size={18} />
-            <span>Reiniciar caso</span>
-          </Button>
-        </span>
-      </div>
-      {view === "systems" && d.systems.length ? (
-        <Systems back={() => show("list")} finish={reached} />
+      {intro ? (
+        <Intro
+          close={() => {
+            find("intro");
+            play(false);
+          }}
+        />
       ) : (
-        <div className="desk" data-view={view}>
-          <section className="files" aria-labelledby="files">
-            <h2 id="files">Expediente</h2>
-            <ul>
-              {d.items.map((x) => (
-                <li key={x.id}>
-                  <button
-                    type="button"
-                    aria-current={x === item || undefined}
-                    data-new={!r.found.includes("doc:" + x.id)}
-                    onClick={() => choose(x)}
-                  >
-                    {x.title}
-                    <small>{x.about}</small>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <Button className="quiet" onClick={() => go("Respaldo PDF")}>
-              <Printer size={17} />
-              Imprimir los papeles
+        <div className="room">
+          <div className="top" role="banner">
+            <Button
+              className="quiet"
+              aria-label="Cerrar el caso"
+              onClick={() => open("leave")}
+            >
+              <ChevronLeft size={20} />
             </Button>
-          </section>
-          <section
-            className="sheet-view"
-            ref={top}
-            tabIndex={-1}
-            aria-label={item.title}
-          >
-            <Button className="quiet only-phone" onClick={() => show("list")}>
-              <ChevronLeft size={18} />
-              Expediente
-            </Button>
-            <Change id={item.id}>
-              <h1 className="serif">{item.title}</h1>
-              <small>{item.about}</small>
-              <div className="reading">
-                <Blocks blocks={item.blocks} />
-              </div>
-            </Change>
-            {d.items[place + 1] && (
-              <Button
-                className="onward"
-                onClick={() => choose(d.items[place + 1])}
-              >
-                Siguiente: {d.items[place + 1].title}
+            <div className="case-name">
+              <strong>
+                <span className="mono">BLACK CYPHER</span> Expediente {c.id} ·{" "}
+                {c.title}
+              </strong>
+              <small role="status" data-failed={failed}>
+                {note}
+              </small>
+            </div>
+            <span className="tools">
+              {d.intro && (
+                <Button className="quiet" onClick={() => play(true)}>
+                  <Clapperboard size={17} />
+                  <span>Ver intro</span>
+                </Button>
+              )}
+              {d.systems.length > 0 && (
+                <Button className="not-phone" onClick={() => open("systems")}>
+                  <i className="light" data-tone={waiting ? "alert" : "calm"} />
+                  Sistemas externos
+                </Button>
+              )}
+              {d.hints && (
+                <Button onClick={() => orient(true)}>
+                  <Compass size={17} />
+                  <span>Orientación</span>
+                </Button>
+              )}
+              <Button className="keep" onClick={keep}>
+                {stamped ? <Check size={17} /> : <Save size={17} />}
+                <span>{stamped ? "Guardado" : "Guardar"}</span>
               </Button>
-            )}
-          </section>
-          <section className="people-view" aria-labelledby="people">
-            <h2 id="people">Implicados</h2>
-            {c.suspects.map((s) => (
-              <Person key={s.name} s={s} />
+              <Button className="quiet" onClick={() => open("restart")}>
+                <RotateCcw size={17} />
+                <span>Reiniciar</span>
+              </Button>
+            </span>
+          </div>
+          <div className="desk" data-view={view}>
+            <section className="files" aria-labelledby="files">
+              <div className="bar">
+                <h2 id="files">Línea de diligencias</h2>
+                <small>{d.items.length} piezas</small>
+              </div>
+              <div className="scroll">
+                <ol>
+                  {d.items.map((x) => (
+                    <li key={x.id}>
+                      <button
+                        type="button"
+                        aria-current={x === item || undefined}
+                        data-new={!r.found.includes("doc:" + x.id)}
+                        data-alert={waiting && last?.doc === x.id}
+                        onClick={() => choose(x)}
+                      >
+                        {x.title}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                {last && (
+                  <Button className="quiet" onClick={() => finish(last)}>
+                    <Scale size={17} />
+                    {last.label}
+                  </Button>
+                )}
+                <Button className="quiet" onClick={() => go("Respaldo PDF")}>
+                  <Printer size={17} />
+                  Imprimir los papeles
+                </Button>
+                {/* En el teléfono la barra de arriba no tiene espacio para estos dos. */}
+                {d.intro && (
+                  <Button
+                    className="quiet only-phone"
+                    onClick={() => play(true)}
+                  >
+                    <Clapperboard size={17} />
+                    Ver intro
+                  </Button>
+                )}
+                <Button
+                  className="quiet only-phone"
+                  onClick={() => open("restart")}
+                >
+                  <RotateCcw size={17} />
+                  Reiniciar
+                </Button>
+              </div>
+            </section>
+            <section className="sheet-view" aria-label={item.title}>
+              <div className="bar">
+                <Button
+                  className="quiet only-phone"
+                  onClick={() => show("list")}
+                >
+                  <ChevronLeft size={18} />
+                  Diligencias
+                </Button>
+                <h2>
+                  Pieza {String(place + 1).padStart(2, "0")}
+                  {item.kind && " · " + item.kind}
+                </h2>
+                <small className="mono">{item.ref}</small>
+              </div>
+              <div className="scroll" ref={top} tabIndex={-1}>
+                <Change id={item.id}>
+                  <article className="leaf">
+                    <p className="kicker">{item.about}</p>
+                    <h1 className="serif">{item.title}</h1>
+                    {item.note && <p className="lead">{item.note}</p>}
+                    <div className="reading">
+                      <Blocks blocks={item.blocks} />
+                    </div>
+                    {d.items[place + 1] && (
+                      <Button
+                        className="onward"
+                        onClick={() => choose(d.items[place + 1])}
+                      >
+                        Siguiente: {d.items[place + 1].title}
+                      </Button>
+                    )}
+                  </article>
+                </Change>
+              </div>
+            </section>
+            <section className="people-view" aria-labelledby="people">
+              <div className="bar">
+                <h2 id="people">Directorio de implicados</h2>
+                <small>{c.suspects.length}</small>
+              </div>
+              <div className="scroll">
+                {c.suspects.map((s) => (
+                  <Person key={s.name} s={s} />
+                ))}
+                <Notebook />
+              </div>
+              <footer>
+                <Button className="primary" onClick={() => open("report")}>
+                  Emitir informe final
+                </Button>
+              </footer>
+            </section>
+          </div>
+          <div
+            className="phone-bar"
+            role="navigation"
+            aria-label="Secciones del caso"
+          >
+            {phone.map(([v, text, Icon]) => (
+              <button
+                type="button"
+                key={v}
+                aria-current={
+                  view === v || (v === "list" && view === "doc") || undefined
+                }
+                onClick={() => show(v)}
+              >
+                <Icon size={20} />
+                {text}
+              </button>
             ))}
-            <Button className="primary" onClick={() => open("report")}>
-              Emitir informe final
-            </Button>
-          </section>
+            {d.systems.length > 0 && (
+              <button
+                type="button"
+                data-alert={waiting}
+                onClick={() => open("systems")}
+              >
+                <MonitorSmartphone size={20} />
+                Sistemas externos
+              </button>
+            )}
+            <button type="button" onClick={() => open("report")}>
+              <Scale size={20} />
+              Informe final
+            </button>
+          </div>
         </div>
       )}
-      <div
-        className="phone-bar"
-        role="navigation"
-        aria-label="Secciones del caso"
-      >
-        {phone.map(([v, text, Icon]) => (
-          <button
-            type="button"
-            key={v}
-            aria-current={
-              view === v || (v === "list" && view === "doc") || undefined
-            }
-            onClick={() => show(v)}
-          >
-            <Icon size={20} />
-            {text}
-          </button>
-        ))}
-        <button type="button" onClick={() => open("report")}>
-          <Scale size={20} />
-          Informe final
-        </button>
-      </div>
-      {sheet === "notes" && (
-        <Modal title="Notas" close={close}>
-          <textarea
-            aria-label="Mis notas"
-            rows={12}
-            value={r.notes}
-            placeholder="Horas, patentes, firmas, lo que no calza…"
-            onChange={(e) => patch({ notes: e.target.value })}
-          />
-          {c.category === "Cooperativo" && <Team />}
-        </Modal>
+      {sheet === "systems" && (
+        <Systems
+          close={close}
+          launch={() => {
+            close();
+            enter(true);
+          }}
+        />
+      )}
+      {station && (
+        <Station
+          close={() => enter(false)}
+          orient={d.hints ? () => orient(true) : undefined}
+          finish={reached}
+        />
       )}
       {sheet === "report" && (
-        <Modal title="Informe final" close={close}>
+        <Modal title="Emitir informe final" close={close}>
           <form
             className="report"
             onSubmit={(e) => {
               e.preventDefault();
               const data = Object.fromEntries(new FormData(e.currentTarget));
-              if (!data.person) return warn("Elige a la persona responsable.");
+              if (!data.person || !data.value)
+                return warn("Elige a la persona y escribe su código.");
               void run(async () => {
                 const { endings } = await send("unlock", {
                   gate: "informe",
@@ -1067,75 +906,132 @@ function Desk() {
             }}
           >
             <p>{d.report.text}</p>
-            <fieldset>
-              <legend>Responsable</legend>
-              {c.suspects.map((s) => (
-                <label key={s.name}>
-                  <input type="radio" name="person" value={s.name} />
-                  <span>
-                    {s.name}
-                    <small>{s.role}</small>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
+            <label>
+              Implicado principal
+              <select name="person" defaultValue="">
+                <option value="" disabled>
+                  Elige a una persona
+                </option>
+                {c.suspects.map((s) => (
+                  <option key={s.name} value={s.name}>
+                    {s.name}, {s.role}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label>
               {d.report.label}
-              <input name="value" required maxLength={120} autoComplete="off" />
+              <input
+                name="value"
+                className="mono"
+                maxLength={120}
+                autoComplete="off"
+                autoCapitalize="characters"
+                placeholder={d.report.hint}
+              />
             </label>
+            {point && (
+              <label>
+                {point.label}
+                <input
+                  name="point"
+                  className="mono"
+                  maxLength={120}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  placeholder={point.hint}
+                />
+              </label>
+            )}
             {error && <p role="alert">{error}</p>}
-            <Button type="submit" className="primary" disabled={busy}>
-              Transmitir informe
-            </Button>
+            <div className="choices">
+              <Button type="submit" className="primary" disabled={busy}>
+                Transmitir informe
+              </Button>
+              <Button onClick={close}>Cancelar</Button>
+            </div>
           </form>
         </Modal>
       )}
+      {ending && (
+        <Final ending={ending} close={() => finish(undefined)}>
+          {ending.tone === "trap" && d.systems.length > 0 && (
+            <Button
+              className="danger"
+              onClick={() => {
+                finish(undefined);
+                open("systems");
+              }}
+            >
+              Abrir Sistemas externos
+            </Button>
+          )}
+          {ending.doc && (
+            <Button
+              onClick={() => {
+                finish(undefined);
+                choose(d.items.find((x) => x.id === ending.doc)!);
+              }}
+            >
+              Leer «{d.items.find((x) => x.id === ending.doc)?.title}»
+            </Button>
+          )}
+          {ending.tone === "truth" && (
+            <Button className="primary" onClick={() => go("Mis Casos")}>
+              Mis casos
+            </Button>
+          )}
+          <Button onClick={() => finish(undefined)}>Revisar expediente</Button>
+          {ending.tone === "truth" && (
+            <Button className="quiet" onClick={() => open("restart")}>
+              Reiniciar caso
+            </Button>
+          )}
+        </Final>
+      )}
       {sheet === "restart" && (
-        <Modal title="Reiniciar el caso" close={close}>
+        <Modal title="¿Reiniciar el caso?" close={close}>
           <p>
-            Vuelves al comienzo. Se borran tus notas y todo lo que abriste en
-            este caso.
+            Vuelves al comienzo. Se borran tus apuntes, las pistas que
+            consultaste y todo lo que abriste, también en tu cuenta.
           </p>
           {error && <p role="alert">{error}</p>}
           <div className="choices">
-            <Button className="primary" disabled={busy} onClick={restart}>
-              Reiniciar
+            <Button className="danger" disabled={busy} onClick={restart}>
+              Reiniciar ahora
             </Button>
             <Button onClick={close}>Seguir investigando</Button>
           </div>
         </Modal>
       )}
-      {ending && (
-        <Final ending={ending} close={() => finish(undefined)}>
-          {ending.tone === "truth" && (
-            <Button onClick={() => go("Mis Casos")}>Mis casos</Button>
-          )}
-          <Button
-            className="primary"
-            onClick={() => {
-              finish(undefined);
-              show("list");
-            }}
-          >
-            Volver al expediente
-          </Button>
-        </Final>
+      {orienting && <Orientation close={() => orient(false)} />}
+      {sheet === "leave" && (
+        <Modal
+          title="¿Estás seguro de que quieres cerrar el caso?"
+          close={close}
+        >
+          <p>
+            {failed
+              ? "No hay conexión con tu cuenta. Tu avance quedó guardado en este equipo y se subirá cuando vuelvas a abrir el caso."
+              : "Tu avance queda guardado. Puedes seguir desde aquí cuando quieras."}
+          </p>
+          <div className="choices">
+            <Button className="primary" onClick={close}>
+              Seguir investigando
+            </Button>
+            <Button onClick={() => go("Mis Casos")}>Cerrar el caso</Button>
+          </div>
+        </Modal>
       )}
     </>
   );
 }
 export function Dossier() {
-  const { d, r } = useDossier();
   const page = useNav((s) => s.page);
+  useHistory();
   return (
     <main className="expediente">
-      {page === "Respaldo PDF" ? (
-        <Papers />
-      ) : d.intro && !r.found.includes("intro") ? (
-        <Intro />
-      ) : (
-        <Desk />
-      )}
+      {page === "Respaldo PDF" ? <Papers /> : <Desk />}
     </main>
   );
 }

@@ -28,17 +28,56 @@ const answers = z
 const ending = z.object({
   tone: z.enum(["trap", "truth"]),
   status: text(160),
+  title: text(160).optional(),
   lines: list(text(1200)),
   note: text(400).optional(),
   label: text(60),
+  // Documento que conviene volver a leer después de este final.
+  doc: identifier.optional(),
+});
+// Mientras no se suba el video, la cámara muestra una de estas escenas dibujadas.
+const scene = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("knocks"), value: text(8).regex(/^\d+$/) }),
+  z.object({ type: z.literal("sign"), text: text(24), small: text(40) }),
+]);
+// Avance de una persona en un caso, tal como lo guarda su cuenta.
+export const progress = z.object({
+  doc: identifier.optional(),
+  solved: z.boolean(),
+  notes: z.string().max(20000),
+  status: z.record(z.string().max(80), z.string().max(40)),
+  found: z.array(z.string().max(80)).max(300),
+  hints: z
+    .array(
+      z.object({
+        label: z.string().max(100),
+        text: z.string().max(600),
+        direct: z.string().max(800).optional(),
+      }),
+    )
+    .max(60),
 });
 const box = z.number().min(0).max(2000);
 const block = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: text(8000) }),
   z.object({
     type: z.literal("facts"),
-    items: list(z.object({ name: text(120), text: text() })),
+    grid: z.boolean().optional(),
+    items: list(
+      z.object({
+        name: text(120),
+        text: text(),
+        // Dirección que se puede enviar al despacho con un botón.
+        send: text(200).optional(),
+      }),
+    ),
   }),
+  z.object({
+    type: z.literal("receipt"),
+    title: text(80),
+    lines: list(text(120)),
+  }),
+  z.object({ type: z.literal("morse"), title: text(80) }),
   z.object({
     type: z.literal("table"),
     search: text(100).optional(),
@@ -47,6 +86,8 @@ const block = z.discriminatedUnion("type", [
       .array(z.array(text(300)).min(2).max(8))
       .min(1)
       .max(400),
+    // Posición de las filas que se destacan.
+    marked: z.array(z.number().int().min(0).max(399)).max(400).optional(),
   }),
   z.object({
     type: z.literal("mail"),
@@ -69,6 +110,7 @@ const block = z.discriminatedUnion("type", [
     type: z.literal("verse"),
     text: text(2000),
     note: text(600).optional(),
+    initials: z.boolean().optional(),
   }),
   z.object({
     type: z.literal("media"),
@@ -99,13 +141,21 @@ const blocks = list(block);
 const dossier = z
   .object({
     intro: list(
-      z.object({ when: text(120), text: text(600), media }),
+      z.object({
+        when: text(120),
+        title: text(100).optional(),
+        text: text(600),
+        media,
+      }),
     ).optional(),
     items: list(
       z.object({
         id: identifier,
         title: text(100),
         about: text(120),
+        kind: text(60).optional(),
+        ref: text(20).optional(),
+        note: text(300).optional(),
         print: z.boolean().optional(),
         blocks,
       }),
@@ -113,11 +163,32 @@ const dossier = z
     report: z.object({
       text: text(600),
       label: text(100),
+      hint: text(100).optional(),
       person: text(80),
       answers,
       error: text(300),
+      // Por qué cada una de las otras personas queda descartada.
+      others: list(
+        z.object({ person: text(80), answers, error: text(400) }),
+      ).optional(),
+      point: z
+        .object({
+          label: text(100),
+          hint: text(100).optional(),
+          answers,
+          error: text(300),
+        })
+        .optional(),
       ending,
     }),
+    // Equipo ajeno que se abre a pantalla completa con los sistemas marcados `station`.
+    station: z
+      .object({
+        name: text(40),
+        address: text(60),
+        clock: text(8).regex(/^\d\d:\d\d:\d\d$/),
+      })
+      .optional(),
     systems: list(
       z.object({
         id: identifier.refine((x) => !["informe", "despacho"].includes(x)),
@@ -127,7 +198,10 @@ const dossier = z
         button: text(40),
         digits: z.number().int().min(3).max(8).optional(),
         after: identifier.optional(),
+        waiting: text(300).optional(),
+        station: z.boolean().optional(),
         tries: z.number().int().min(3).max(20).default(10),
+        wait: z.number().int().min(10).max(600).default(60),
         answers,
         error: text(300),
         content: z.object({
@@ -135,7 +209,12 @@ const dossier = z
             .object({ media, normal: text(400), reverse: text(4000) })
             .optional(),
           cameras: list(
-            z.object({ name: text(60), media, help: text(600).optional() }),
+            z.object({
+              name: text(60),
+              media,
+              scene: scene.optional(),
+              morse: z.boolean().optional(),
+            }),
           ).optional(),
           apps: list(z.object({ name: text(40), blocks })).optional(),
           dispatch: z
@@ -152,12 +231,34 @@ const dossier = z
         }),
       }),
     ).optional(),
+    // Orientación por etapas: cada grupo de `when` pide al menos uno de sus pasos.
+    hints: list(
+      z.object({
+        when: z.array(z.array(text(60)).min(1).max(20)).max(6),
+        label: text(100),
+        text: text(600),
+        direct: text(800).optional(),
+      }),
+    )
+      .refine((x) => !x[0].when.length, "La primera orientación es para todos.")
+      .optional(),
   })
   .superRefine((d, ctx) => {
     const issue = (message) => ctx.addIssue({ code: "custom", message });
     const unique = (list) => new Set(list).size === list.length;
     if (!unique(d.items.map((x) => x.id)))
       issue("Cada documento necesita un identificador distinto.");
+    if (
+      d.report.ending.doc &&
+      !d.items.some((x) => x.id === d.report.ending.doc)
+    )
+      issue("El primer final apunta a un documento que no existe.");
+    if (!d.station && d.systems?.some((s) => s.station))
+      issue("Falta describir el equipo remoto.");
+    // Cámaras, programas y PIN solo existen dentro del equipo remoto.
+    for (const { station, digits, content: x } of d.systems ?? [])
+      if (!station && (digits || x.cameras || x.apps || x.dispatch))
+        issue("Las cámaras, los programas y el PIN van en el equipo remoto.");
     const known = ["informe"];
     for (const s of d.systems ?? []) {
       if (s.after && !known.includes(s.after))
@@ -228,6 +329,7 @@ export const schema = z
       z.object({
         name: text(80),
         role: text(80),
+        code: text(60).optional(),
         story: text(),
         media: media.optional(),
       }),
