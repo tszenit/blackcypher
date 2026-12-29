@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { client, owner, serve, temporary } from "./util.mjs";
 const port = 39155,
   data = temporary();
+// Una base anterior con nombres repetidos se actualiza: la segunda cuenta recibe otro.
+const old = new DatabaseSync(join(data.dir, "blackcypher.sqlite"));
+old.exec(`CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,hash TEXT NOT NULL,owner INTEGER NOT NULL DEFAULT 0);
+  INSERT INTO users VALUES('BC-1','m1@example.org','Marta','',0),('BC-2','m2@example.org','marta','',0)`);
 const stop = await serve(port, data.dir);
+const names = old.prepare("SELECT name FROM users ORDER BY id").all();
+old.close();
 try {
   const a = client(port),
     b = client(port),
@@ -24,6 +32,8 @@ try {
     })
   ).body;
   assert.ok(!("owner" in first));
+  assert.equal(names[0].name, "Marta");
+  assert.match(names[1].name, /^marta\d{4}$/);
   const visit = async (path, session) => {
     const res = await fetch("http://127.0.0.1:" + port + path, {
       headers: { Cookie: session.cookie() },

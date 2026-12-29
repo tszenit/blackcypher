@@ -1,5 +1,11 @@
 import { DatabaseSync } from "node:sqlite";
-import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
+import {
+  randomBytes,
+  randomInt,
+  scrypt,
+  timingSafeEqual,
+  createHash,
+} from "node:crypto";
 import { promisify } from "node:util";
 import { createServer } from "node:http";
 import {
@@ -17,6 +23,7 @@ import {
   email,
   password,
   display,
+  alias,
   note,
   settings,
   promo,
@@ -34,7 +41,16 @@ import {
   google,
   sign,
 } from "./commerce.mjs";
-import { visible, lock, check, hint, merge, slots } from "./dossier.mjs";
+import {
+  cover,
+  visible,
+  lock,
+  check,
+  hint,
+  merge,
+  places,
+  slots,
+} from "./dossier.mjs";
 
 const root = resolve(process.env.DATA_DIR || "private");
 mkdirSync(resolve(root, "media"), { recursive: true, mode: 0o700 });
@@ -72,6 +88,7 @@ db.exec(`
   const known = db.prepare("PRAGMA table_info(users)").all();
   for (const [name, type] of [
     ["google", "TEXT"],
+    ["alias", "TEXT"],
     ["verified", "INTEGER NOT NULL DEFAULT 0"],
     ["marketing", "INTEGER NOT NULL DEFAULT 0"],
     ["terms", "INTEGER NOT NULL DEFAULT 0"],
@@ -269,23 +286,24 @@ function notify(to, subject, text) {
       .send([{ to, subject, text }])
       .catch(() => console.error("No se pudo enviar un correo de servicio."));
 }
-// Diez caracteres sin letras confusas: 32^10 combinaciones.
+// shortcut: cinco dígitos son 100.000 combinaciones y cada código usado ocupa la suya.
+// Antes de vender miles de sobres hay que alargarlos.
 function newCode(caseid, orderid = null) {
-  const letters = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const raw = Array.from(randomBytes(10), (n) => letters[n % 32]).join("");
-  const code = raw.slice(0, 5) + "-" + raw.slice(5);
-  run(
-    "INSERT INTO codes(code,caseid,orderid,created) VALUES(?,?,?,?)",
-    code,
-    caseid,
-    orderid,
-    Date.now(),
-  );
-  return code;
+  for (let i = 0; i < 500; i++)
+    if (
+      run(
+        "INSERT OR IGNORE INTO codes(code,caseid,orderid,created) VALUES(?,?,?,?)",
+        String(randomInt(100000)).padStart(5, "0"),
+        caseid,
+        orderid,
+        Date.now(),
+      ).changes
+    )
+      return;
+  requireThat(false, "No quedan códigos de cinco dígitos disponibles.", 503);
 }
 const grant = (uid, caseid, orderid = null) =>
   run("INSERT OR IGNORE INTO access VALUES(?,?,?)", uid, caseid, orderid);
-// Entrega una sola vez lo comprado, aunque Webpay o el usuario repitan el retorno.
 // Datos que Transbank pide mostrar en el comprobante.
 const receiptOf = (r) => ({
   type: r.payment_type_code,
@@ -293,6 +311,7 @@ const receiptOf = (r) => ({
   each: r.installments_amount || 0,
   card: r.card_detail?.card_number,
 });
+// Entrega una sola vez lo comprado, aunque Webpay o el usuario repitan el retorno.
 function deliver(id, paid) {
   const auth = paid ? String(paid.authorization_code) : "";
   const done = transaction(() => {
@@ -386,6 +405,7 @@ function catalogFor(uid) {
         level: c.level,
         hours: c.hours,
         cover: c.cover,
+        photo: filesOf(c.id)[cover.slot]?.url,
         price: c.price ?? 0,
         kitPrice: row.published ? (c.kitPrice ?? 0) : 0,
         offers,
@@ -675,6 +695,39 @@ const panelData = () => ({
   },
   ready: { google: google.ready, mail: mailer.ready, webpay: bank.mode },
 });
+const holder = (name) => one("SELECT id FROM users WHERE alias=?", alias(name));
+function username(input, uid) {
+  const name = parse(
+    display,
+    input,
+    "Usa entre 3 y 20 letras o números en tu nombre de usuario.",
+  );
+  const used = holder(name);
+  requireThat(
+    !used || used.id === uid,
+    "Ese nombre de usuario ya existe. Elige otro.",
+    409,
+  );
+  return name;
+}
+// Nombre libre parecido al original, para quien llega con Google o tenía uno repetido.
+function suggest(name) {
+  const base = name
+    .replace(/[^\p{L}\p{N} ]/gu, "")
+    .trim()
+    .slice(0, 16)
+    .trim();
+  const first = display.safeParse(base).success ? base : "Investigador";
+  let next = first;
+  while (holder(next)) next = first + randomInt(1000, 10000);
+  return next;
+}
+// Las cuentas anteriores conservan su nombre, salvo que otra ya lo tenga.
+for (const u of all("SELECT id,name FROM users WHERE alias IS NULL")) {
+  const name = alias(u.name) && !holder(u.name) ? u.name : suggest(u.name);
+  run("UPDATE users SET name=?,alias=? WHERE id=?", name, alias(name), u.id);
+}
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS only_alias ON users(alias)");
 async function api(action, req, res, b, ip) {
   const old = session(req);
   const user = one(
@@ -769,29 +822,33 @@ async function api(action, req, res, b, ip) {
     limit("email:" + addr, 10, 300000);
     let u = one("SELECT * FROM users WHERE email=?", addr);
     if (action === "register") {
-      requireThat(!u, "Este correo ya está registrado. Inicia sesión.", 409);
+      const used = "Este correo ya está registrado. Inicia sesión.";
+      requireThat(!u, used, 409);
       requireThat(
         b.terms === true,
         "Debes aceptar los Términos y la Política de privacidad.",
       );
-      const name = parse(display, b.name, "Escribe tu nombre.");
+      const name = username(b.name);
       const secret = await hash(
         parse(password, b.password, "Usa entre 10 y 128 caracteres."),
       );
+      // Mientras se calculaba la clave otra persona pudo tomar el nombre o el correo.
+      username(name);
       const id = "BC-" + random(6).toUpperCase();
       requireThat(
         run(
-          "INSERT INTO users(id,email,name,hash,marketing,terms,accepted,created) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING",
+          "INSERT INTO users(id,email,name,alias,hash,marketing,terms,accepted,created) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING",
           id,
           addr,
           name,
+          alias(name),
           secret,
           Number(b.marketing === true),
           TERMS,
           Date.now(),
           Date.now(),
         ).changes,
-        "Este correo ya está registrado. Inicia sesión.",
+        used,
         409,
       );
       u = one("SELECT * FROM users WHERE id=?", id);
@@ -896,6 +953,10 @@ async function api(action, req, res, b, ip) {
     );
   }
   if (action === "preferences") {
+    if (b.name !== undefined) {
+      const name = username(b.name, uid);
+      run("UPDATE users SET name=?,alias=? WHERE id=?", name, alias(name), uid);
+    }
     if (b.terms === true)
       run(
         "UPDATE users SET terms=?,accepted=? WHERE id=?",
@@ -914,11 +975,12 @@ async function api(action, req, res, b, ip) {
     ).map((o) => ({ ...o, receipt: o.receipt && JSON.parse(o.receipt) }));
   if (action === "catalog") return catalogFor(uid);
   if (action === "redeem") {
-    limit("redeem:" + uid, 8, 300000);
-    const code = String(b.code)
-      .toUpperCase()
-      .replace(/[^0-9A-Z]/g, "")
-      .replace(/^(.{5})/, "$1-");
+    // Con solo 100.000 combinaciones, probar al azar tiene que ser inviable.
+    const tries = [
+      limit("redeem:" + uid, 6, 900000),
+      limit("redeem:" + ip, 30, 86400000),
+    ];
+    const code = String(b.code).replace(/\D/g, "");
     return transaction(() => {
       const row = one(
         "UPDATE codes SET uid=?,used=? WHERE code=? AND used IS NULL RETURNING *",
@@ -932,6 +994,7 @@ async function api(action, req, res, b, ip) {
         "Ya tienes este caso. Puedes regalar el código.",
       );
       grant(uid, row.caseid, row.orderid);
+      for (const entry of tries) entry.count--;
       return true;
     });
   }
@@ -1006,7 +1069,12 @@ async function api(action, req, res, b, ip) {
       deliver(id);
       return { done: true };
     }
-    const t = await bank.create(id, total, origin + "/webpay/retorno");
+    const t = await bank
+      .create(id, total, origin + "/webpay/retorno")
+      .catch((error) => {
+        run("UPDATE orders SET status='failed' WHERE id=?", id);
+        throw error;
+      });
     run("UPDATE orders SET token=? WHERE id=?", t.token, id);
     return { url: t.url, token: t.token };
   }
@@ -1157,7 +1225,7 @@ async function api(action, req, res, b, ip) {
         data,
         published: !!x.published,
         revision: x.revision,
-        files: slots(data).map((f) => ({ ...f, ...ready[f.slot] })),
+        files: places(data).map((f) => ({ ...f, ...ready[f.slot] })),
       };
     });
   }
@@ -1286,15 +1354,18 @@ function googleUser(g) {
       run("DELETE FROM sessions WHERE uid=?", u.id);
     }
     run("UPDATE users SET google=?,verified=1 WHERE id=?", g.id, u.id);
-  } else
+  } else {
+    const name = suggest(g.name);
     run(
-      "INSERT INTO users(id,email,name,hash,google,verified,created) VALUES(?,?,?,'',?,1,?)",
+      "INSERT INTO users(id,email,name,alias,hash,google,verified,created) VALUES(?,?,?,?,'',?,1,?)",
       "BC-" + random(6).toUpperCase(),
       g.email,
-      g.name.trim().slice(0, 60) || "Investigador",
+      name,
+      alias(name),
       g.id,
       Date.now(),
     );
+  }
   return one("SELECT * FROM users WHERE google=?", g.id);
 }
 // Cada archivo vive en DATA_DIR/media con un nombre derivado del caso y su lugar.
@@ -1332,7 +1403,7 @@ async function media(req, res, path) {
     );
     const row = one("SELECT content FROM cases WHERE id=?", id);
     const place =
-      row && slots(JSON.parse(row.content)).find((x) => x.slot === slot);
+      row && places(JSON.parse(row.content)).find((x) => x.slot === slot);
     requireThat(place, "El caso no tiene un lugar para ese archivo.", 404);
     if (req.method === "DELETE") {
       run("DELETE FROM files WHERE caseid=? AND slot=?", id, slot);
@@ -1384,9 +1455,13 @@ async function media(req, res, path) {
   requireThat(["GET", "HEAD"].includes(req.method), "Método incorrecto.", 405);
   const f = one("SELECT * FROM files WHERE caseid=? AND slot=?", id, slot);
   requireThat(f, missing, 404);
-  if (!user.owner)
+  // La foto del catálogo la ve cualquiera que pueda ver la ficha del caso.
+  const shown =
+    slot === cover.slot &&
+    one("SELECT 1 FROM cases WHERE id=? AND published=1", id);
+  if (!user.owner && !shown)
     requireThat(
-      slots(forPlayer(user.id, openCase(user.id, id))).some(
+      places(forPlayer(user.id, openCase(user.id, id))).some(
         (x) => x.slot === slot,
       ),
       missing,

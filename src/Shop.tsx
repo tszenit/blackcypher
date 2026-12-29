@@ -32,7 +32,17 @@ let notice = results[back.get("pago") ?? ""] ?? "",
 if (notice) history.replaceState(null, "", "/");
 const pill = (o: Offer) =>
   "−" + Math.round((1 - o.total / o.base) * 100) + "% OFF";
-function Envelope({ c }: { c: CaseSchema }) {
+function Cover({ c }: { c: CaseSchema }) {
+  const [broken, fail] = useState("");
+  if (c.photo && c.photo !== broken)
+    return (
+      <div className="dossier portrait" aria-hidden>
+        <img src={c.photo} alt="" onError={() => fail(c.photo!)} />
+        <span className="lacre">
+          <BlackCypherLogo size={34} />
+        </span>
+      </div>
+    );
   return (
     <div className={"dossier " + c.cover} aria-hidden>
       <div className="envelope">
@@ -216,7 +226,7 @@ export function Shop({ library }: { library: boolean }) {
               price = sale ? x.offers?.[kind] : undefined;
             return (
               <section key={x.id} className="card product">
-                <Envelope c={x} />
+                <Cover c={x} />
                 <div className="stack">
                   <div>
                     <h2>{label(x)}</h2>

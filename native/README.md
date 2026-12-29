@@ -27,6 +27,17 @@ BC_HTML=../test-results/Black-Cypher-app.html npm run android
 
 Sirve igual para `windows`. Guarda el avance en el equipo y no usa red. El paquete contiene las respuestas del caso: entrégalo solo a gente de confianza y no lo subas al repositorio.
 
+## App Creador
+
+Es el panel del dueño instalado aparte, con el caso adentro y los archivos guardados en ese equipo. Nunca se entrega a clientes. En Android:
+
+```sh
+BC_HTML=../test-results/Black-Cypher-creador.html npm run prepare:web && npx cap sync android
+cd android && ./gradlew -Pcreador assembleDebug
+```
+
+En Windows usa `npx electron-builder --win portable` con `-c.appId=cl.blackcypher.creador -c.productName="BC Creador" -c.extraMetadata.name=bc-creador -c.extraMetadata.productName="BC Creador"`. «Exportar completo» deja en Descargas un JSON con todos los archivos, listo para importarlo en el panel del servidor.
+
 ## Edición conectada
 
 Con el servidor público en línea, compila las apps apuntando a él. Los precios, casos y promociones cambian desde el panel sin publicar otra versión.

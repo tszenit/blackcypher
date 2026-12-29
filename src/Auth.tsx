@@ -14,6 +14,7 @@ import {
   message,
   online,
   request,
+  trial,
   type Config,
   type Profile,
 } from "./service";
@@ -137,7 +138,7 @@ export function AuthScreen() {
       addr = String(data.get("email") ?? email)
         .trim()
         .toLowerCase();
-    if (signup && !name) return problem("name", "Escribe tu nombre o alias.");
+    if (signup && !name) return problem("name", "Elige un nombre de usuario.");
     if (!addr) return problem("email", "Escribe tu correo electrónico.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr))
       return problem(
@@ -157,7 +158,11 @@ export function AuthScreen() {
     try {
       await authenticate(signup, name, addr, pwd, data.has("marketing"));
     } catch (err) {
-      set(message(err));
+      // El servidor dice cuál dato ya está ocupado: se marca ese campo.
+      const text = message(err);
+      if (signup && text.includes("nombre de usuario")) problem("name", text);
+      else if (signup && text.includes("correo")) problem("email", text);
+      else set(text);
     } finally {
       wait(false);
     }
@@ -226,17 +231,17 @@ export function AuthScreen() {
             >
               {signup && (
                 <label>
-                  Nombre o alias
+                  Nombre de usuario
                   <input
                     name="name"
                     aria-invalid={field === "name" || undefined}
                     aria-describedby={
                       field === "name" ? "access-error" : undefined
                     }
-                    placeholder="Cómo quieres que te llamemos"
+                    placeholder="Único, de 3 a 20 caracteres"
                     autoComplete="nickname"
                     required
-                    maxLength={60}
+                    maxLength={20}
                   />
                 </label>
               )}
@@ -340,7 +345,7 @@ export function AuthScreen() {
           <ShieldCheck size={16} />
           {temporary
             ? "Modo temporal. Al recargar se perderán los datos locales. Para guardarlos, descarga el HTML y ábrelo en tu navegador con el almacenamiento permitido."
-            : online
+            : online && !trial
               ? "Cuenta conectada · Black Cypher"
               : "Cuenta local · Solo en este navegador o dispositivo"}
         </small>

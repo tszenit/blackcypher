@@ -1,14 +1,24 @@
 package cl.blackcypher.app;
 
+import android.content.ContentValues;
 import android.content.Context;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebBackForwardList;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 
 public class MainActivity extends BridgeActivity {
     // Sin esto el botón Atrás cierra la app. Dentro de un caso la página agrega un paso
@@ -39,7 +49,53 @@ public class MainActivity extends BridgeActivity {
     protected void load() {
         WebView view = findViewById(com.getcapacitor.android.R.id.webview);
         view.addJavascriptInterface(new Printer(view), "BlackCypherPrint");
+        view.addJavascriptInterface(new Saver(), "BlackCypherFile");
         super.load();
+    }
+
+    // Tampoco descarga archivos creados por la página: src/print.ts los entrega por partes.
+    private class Saver {
+        private OutputStream out;
+
+        @JavascriptInterface
+        public boolean open(String name) {
+            close();
+            try {
+                String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues file = new ContentValues();
+                    file.put(MediaStore.Downloads.DISPLAY_NAME, safe);
+                    file.put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream");
+                    Uri place = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, file);
+                    out = getContentResolver().openOutputStream(place);
+                } else {
+                    // Android 9 o anterior: carpeta propia de la app, sin pedir permisos.
+                    out = new FileOutputStream(new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), safe));
+                }
+                return out != null;
+            } catch (Exception error) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean write(String base64) {
+            try {
+                out.write(Base64.decode(base64, Base64.DEFAULT));
+                return true;
+            } catch (Exception error) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void close() {
+            try {
+                if (out != null) out.close();
+            } catch (IOException ignored) {
+            }
+            out = null;
+        }
     }
 
     private class Printer {

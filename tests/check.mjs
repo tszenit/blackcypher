@@ -102,6 +102,17 @@ try {
   const ana = (await api("register", account)).body;
   assert.equal(ana.email, "ana@example.org");
   assert.equal((await client(port)("register", account)).status, 409);
+  const other = { ...account, email: "otra@example.org" };
+  for (const name of ["ANA", "ána", "A n.a"])
+    assert.equal(
+      (await client(port)("register", { ...other, name })).status,
+      409,
+      "«" + name + "» ya es de Ana",
+    );
+  assert.equal(
+    (await client(port)("register", { ...other, name: "<b>x</b>" })).status,
+    400,
+  );
   assert.equal(
     (await client(port)("login", { ...account, password: "incorrecta-1" }))
       .status,
@@ -111,6 +122,7 @@ try {
     (
       await client(port)("register", {
         ...account,
+        name: "Eva",
         email: "x@example.org",
         password: "corta",
       })

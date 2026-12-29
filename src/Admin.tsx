@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, type FormEvent } from "react";
 import { FileUp, Plus, Download } from "lucide-react";
 import { request, message } from "./service";
 import { Button, Modal } from "./ui/base";
+import { dataUrl, saveFile } from "./print";
 import {
   kinds,
   type CaseSchema,
@@ -23,6 +24,25 @@ const accept = {
   // Una cámara también puede mostrar una imagen fija.
   video: "video/mp4,video/webm,image/jpeg,image/png,image/webp",
 };
+// Android entrega algunos archivos sin su tipo: se deduce por la extensión.
+const types: Record<string, string> = {
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+};
+const typed = (file: File) =>
+  file.type
+    ? file
+    : new Blob([file], {
+        type: types[file.name.split(".").pop()!.toLowerCase()] ?? "",
+      });
 async function store(id: string, slot: string, file?: Blob) {
   let res: Response;
   try {
@@ -36,7 +56,84 @@ async function store(id: string, slot: string, file?: Blob) {
   }
   if (!res.ok) throw Error((await res.json()).error);
 }
-const missing = (row: Row) => row.files.filter((f) => !f.url).length;
+const missing = (row: Row) =>
+  row.files.filter((f) => !f.url && f.slot !== "portada").length;
+function Upload({
+  slot,
+  busy,
+  change,
+  text = slot.url ? "Cambiar" : "Subir",
+}: {
+  slot: Slot;
+  busy: boolean;
+  change: (slot: Slot, file?: File) => void;
+  text?: string;
+}) {
+  return (
+    <>
+      <label className="upload">
+        {text}
+        <input
+          type="file"
+          className="sr-only"
+          aria-label={"Subir " + slot.label}
+          accept={accept[slot.kind]}
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) change(slot, file);
+          }}
+        />
+      </label>
+      {slot.url && (
+        <Button
+          disabled={busy}
+          aria-label={"Quitar " + slot.label}
+          onClick={() => change(slot)}
+        >
+          Quitar
+        </Button>
+      )}
+    </>
+  );
+}
+// La foto que ven los clientes en el catálogo, con el mismo recorte.
+function Photo({
+  row,
+  ...rest
+}: {
+  row: Row;
+  busy: boolean;
+  change: (slot: Slot, file?: File) => void;
+}) {
+  const slot = row.files.find((f) => f.slot === "portada");
+  if (!slot) return null;
+  return (
+    <div className="cover-pick">
+      {slot.url ? (
+        <img src={slot.url} alt={"Portada de " + row.data.title} />
+      ) : (
+        <div className="cover-empty">Sin foto</div>
+      )}
+      <div className="stack gap-3">
+        <h3>Foto del catálogo</h3>
+        <small>
+          Es lo primero que se ve del caso. Úsala horizontal, de 1200 × 800 o
+          más grande, con lo importante al centro.{" "}
+          {!slot.url && "Sin foto se muestra el sobre dibujado."}
+        </small>
+        <div className="flex gap-3 flex-wrap">
+          <Upload
+            {...rest}
+            slot={slot}
+            text={slot.url ? "Cambiar foto" : "Poner foto"}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
 function Files({
   row,
   busy,
@@ -58,64 +155,50 @@ function Files({
           Hasta 200 MB por archivo. Mientras falte uno, el caso dirá «Pronto
           subiremos…» en su lugar.
         </small>
-        {row.files.map((f) => (
-          <div className="row flex-wrap" key={f.slot}>
-            <span className="flex-1">
-              {f.label}
-              <small className="block">
-                {kindName[f.kind]} ·{" "}
-                {f.url ? (
-                  <a
-                    className="accent"
-                    href={f.url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    ver archivo
-                  </a>
-                ) : (
-                  "pendiente"
-                )}
-              </small>
-            </span>
-            <label className="upload">
-              {f.url ? "Cambiar" : "Subir"}
-              <input
-                type="file"
-                className="sr-only"
-                aria-label={"Subir " + f.label}
-                accept={accept[f.kind]}
-                disabled={busy}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) change(f, file);
-                }}
-              />
-            </label>
-            {f.url && (
-              <Button
-                disabled={busy}
-                aria-label={"Quitar " + f.label}
-                onClick={() => change(f)}
-              >
-                Quitar
-              </Button>
-            )}
-          </div>
-        ))}
+        {row.files
+          .filter((f) => f.slot !== "portada")
+          .map((f) => (
+            <div className="row flex-wrap" key={f.slot}>
+              <span className="flex-1">
+                {f.label}
+                <small className="block">
+                  {kindName[f.kind]} ·{" "}
+                  {f.url ? (
+                    <a
+                      className="accent"
+                      href={f.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      ver archivo
+                    </a>
+                  ) : (
+                    "pendiente"
+                  )}
+                </small>
+              </span>
+              <Upload slot={f} busy={busy} change={change} />
+            </div>
+          ))}
       </div>
     </details>
   );
 }
-function exportFile(c: CaseSchema) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([JSON.stringify(c, null, 2)], { type: "application/json" }),
+// El caso completo en un archivo: textos, soluciones, audios, imágenes y videos.
+async function pack({ data, files }: Row) {
+  const media: Record<string, string> = {};
+  for (const f of files)
+    if (f.url) {
+      const res = await fetch(f.url);
+      if (!res.ok) throw Error("No pudimos leer «" + f.label + "».");
+      media[f.slot] = await dataUrl(await res.blob());
+    }
+  await saveFile(
+    "expediente-" + data.id + ".json",
+    new Blob([JSON.stringify({ ...data, media })], {
+      type: "application/json",
+    }),
   );
-  link.download = "expediente-" + c.id + ".json";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 function create(e: FormEvent<HTMLFormElement>): CaseSchema {
   const d = new FormData(e.currentTarget);
@@ -312,9 +395,26 @@ export function Admin() {
     wait(true);
     tell(file ? "Subiendo «" + slot.label + "»…" : "");
     try {
-      await store(row.data.id, slot.slot, file);
+      await store(row.data.id, slot.slot, file && typed(file));
       list(await request<Row[]>("admin", {}));
       tell("«" + slot.label + (file ? "» ya está en el caso." : "» se quitó."));
+    } catch (e) {
+      tell(message(e));
+    } finally {
+      wait(false);
+    }
+  }
+  async function exportCase(row: Row) {
+    wait(true);
+    tell("Preparando el caso con sus archivos…");
+    try {
+      await pack(row);
+      tell(
+        "Guardamos expediente-" +
+          row.data.id +
+          ".json en Descargas. " +
+          "Contiene las soluciones: no lo compartas con jugadores.",
+      );
     } catch (e) {
       tell(message(e));
     } finally {
@@ -371,8 +471,8 @@ export function Admin() {
                 const file = e.target.files?.[0];
                 e.target.value = "";
                 if (!file) return;
-                if (file.size > 40000000)
-                  return tell("El archivo supera 40 MB.");
+                if (file.size > 300000000)
+                  return tell("El archivo supera 300 MB.");
                 try {
                   const { media = {}, ...data } = JSON.parse(await file.text());
                   bundled.current = media;
@@ -597,6 +697,11 @@ export function Admin() {
               </span>
             </div>
             <p>{row.data.summary}</p>
+            <Photo
+              row={row}
+              busy={busy}
+              change={(slot, file) => change(row, slot, file)}
+            />
             {!!row.files.length && (
               <Files
                 row={row}
@@ -626,9 +731,9 @@ export function Admin() {
                   Editar JSON
                 </Button>
               )}
-              <Button onClick={() => exportFile(row.data)}>
+              <Button disabled={busy} onClick={() => exportCase(row)}>
                 <Download size={17} />
-                Exportar
+                Exportar completo
               </Button>
             </div>
           </section>

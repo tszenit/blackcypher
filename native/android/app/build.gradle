@@ -4,11 +4,13 @@ android {
     namespace = "cl.blackcypher.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "cl.blackcypher.app"
+        // -Pcreador arma la app del dueño, que se instala junto a la de los clientes.
+        applicationId project.hasProperty("creador") ? "cl.blackcypher.creador" : "cl.blackcypher.app"
+        manifestPlaceholders = [appLabel: project.hasProperty("creador") ? "BC Creador" : "Black Cypher"]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 9
-        versionName "1.3.3"
+        versionCode 10
+        versionName "1.4.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

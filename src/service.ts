@@ -1,5 +1,7 @@
 import { create } from "zustand";
 export const online = !!document.querySelector('meta[name="bc-service"]');
+// La edición de prueba responde sin servidor: sus cuentas viven en este equipo.
+export const trial = !!document.querySelector('meta[name="bc-app"]');
 export type Profile = {
   id: string;
   name: string;

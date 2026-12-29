@@ -95,3 +95,10 @@ export function slots(node, found = []) {
   }
   return found;
 }
+// Todo caso tiene además una foto para el catálogo; sin ella se dibuja el sobre.
+export const cover = {
+  slot: "portada",
+  kind: "image",
+  label: "Foto del catálogo",
+};
+export const places = (c) => [cover, ...slots(c)];

@@ -112,7 +112,7 @@ function Privacy({ c }: { c?: Config }) {
       </Part>
       <Part title="2. Qué datos usamos">
         <p>
-          Nombre o alias, correo, contraseña cifrada de forma irreversible,
+          Nombre de usuario, correo, contraseña cifrada de forma irreversible,
           código de investigador, amistades, notas compartidas, compras y la
           fecha en que aceptaste estos documentos. Si pides un sobre, también tu
           nombre, teléfono y dirección de despacho.

@@ -105,3 +105,15 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Verificado: TypeScript, las cinco suites, el caso completo en 390, 820 y 1440 px, la cinemática con cuatro audios de duración distinta, la imagen de Docker con disco de otro dueño y la creación de una transacción en el ambiente de prueba real de Transbank.
 - Sin verificar: el pago completo en la página de Transbank, porque su cortafuegos rechaza este entorno; el despliegue en Render; teléfonos y tablets reales, Windows real y compilación de iOS.
 - Se retiró el traductor Morse de la libreta por pedido del dueño: quien juega reconoce el código y busca la tabla por su cuenta. La tabla sigue disponible para otros casos con el bloque `morse` o con `morse` en una cámara.
+
+## Hito 24 · Cuentas únicas, códigos de 5 dígitos, portada y app Creador (29-12-2026)
+
+- El código del sobre pasa de diez letras a cinco dígitos. Se limita a 6 intentos fallidos cada 15 minutos por cuenta y 30 al día por conexión. Son solo 100.000 combinaciones: antes de vender miles de sobres hay que alargarlo.
+- Nombre de usuario único: no distingue mayúsculas, tildes, espacios ni signos. Una cuenta tiene un correo y un nombre. Quien entra con Google recibe un nombre libre y lo confirma antes de entrar. Las bases anteriores se actualizan solas y, si había nombres repetidos, la segunda cuenta recibe un número.
+- La edición de prueba ya no trae una cuenta de visita: pide crear una o iniciar sesión, y cada cuenta guarda su propio avance en el equipo.
+- Todo caso tiene una foto de catálogo que se sube desde el panel (lugar reservado `portada`). La ve cualquier cuenta con el caso en su catálogo. Sin foto se mantiene el sobre dibujado.
+- «Exportar completo» entrega el caso con sus audios, imágenes y videos, y el mismo archivo se importa en otro servidor.
+- App Creador para el dueño: el panel instalado aparte (`cl.blackcypher.creador`), con los archivos guardados en IndexedDB. No reemplaza al servidor: prepara el caso y lo exporta. Comandos en native/README.md.
+- Una compra que Webpay no alcanza a iniciar queda como fallida y no pendiente.
+- Verificado: las cinco suites, tsc, el recorrido del caso real, y la app de prueba y la Creador en 390, 820 y 1440 px. El puente de Android que guarda en Descargas solo está compilado: falta probarlo en un equipo.
+- Pendiente: el ingreso con Google dentro de la app instalada necesita servidor público, claves de Google y volver desde el navegador. En la web ya funciona contra el proveedor falso.

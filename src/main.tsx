@@ -15,10 +15,20 @@ const legal = online && (location.pathname.slice(1) as LegalPage);
 // Quien entra con Google o tenía cuenta antes acepta aquí la versión vigente.
 function Consent() {
   const { user, update, logout } = useAccount();
-  const [error, set] = useState("");
+  const [error, set] = useState(""),
+    [name, rename] = useState(user.name);
   return (
     <main className="narrow stack p-8">
       <h1>Antes de entrar</h1>
+      <label>
+        Tu nombre de usuario
+        <input
+          value={name}
+          maxLength={20}
+          autoComplete="nickname"
+          onChange={(e) => rename(e.target.value)}
+        />
+      </label>
       <p>
         Revisa y acepta los Términos y la Política de privacidad de Black
         Cypher.
@@ -31,7 +41,9 @@ function Consent() {
         className="primary"
         onClick={async () => {
           try {
-            update(await request<Profile>("preferences", { terms: true }));
+            update(
+              await request<Profile>("preferences", { terms: true, name }),
+            );
           } catch (e) {
             set(message(e));
           }

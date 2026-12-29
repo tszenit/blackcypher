@@ -275,6 +275,15 @@ export async function authenticate(
   }
   const duplicate = "Este correo ya está registrado. Inicia sesión.";
   if (u) throw Error(duplicate);
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{2,19}$/u.test(name))
+    throw Error("Usa entre 3 y 20 letras o números en tu nombre de usuario.");
+  const plain = (text: string) =>
+    text
+      .normalize("NFD")
+      .replace(/[^\p{L}\p{N}]/gu, "")
+      .toLowerCase();
+  if (Object.values(localAccounts()).some((a) => plain(a.name) === plain(name)))
+    throw Error("Ese nombre de usuario ya existe. Elige otro.");
   const hash = await passwordHash(password);
   if (localAccounts()[email]) throw Error(duplicate);
   save({

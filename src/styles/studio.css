@@ -519,6 +519,30 @@ body::after {
   text-transform: uppercase;
   transform: rotate(-7deg);
 }
+/* Mide 3:2 y, al costado del texto, crece hasta el alto de la tarjeta. */
+.dossier.portrait {
+  position: relative;
+  align-self: stretch;
+  min-height: 0;
+  padding: 0;
+}
+.dossier.portrait::before {
+  content: "";
+  width: 100%;
+  padding-top: 66.6%;
+}
+.dossier.portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dossier.portrait .lacre {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+}
 .buy {
   display: flex;
   flex-wrap: wrap;
@@ -738,4 +762,27 @@ summary.accent {
 }
 .receipt-list dd {
   text-align: right;
+}
+.cover-pick {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+}
+.cover-pick img,
+.cover-empty {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.cover-empty {
+  display: grid;
+  place-items: center;
+  background: #100e0d;
+  color: #a39c90;
+}
+@media (min-width: 700px) {
+  .cover-pick {
+    grid-template-columns: 280px 1fr;
+  }
 }

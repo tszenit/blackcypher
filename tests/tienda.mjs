@@ -36,6 +36,7 @@ const providers = createServer(async (req, res) => {
   if (path.startsWith("/rswebpaytransaction/")) {
     assert.equal(req.headers["tbk-api-key-id"], "597055555532");
     if (req.method === "POST") {
+      if (outage) return json({}, 500);
       const token = "tok" + (payments.size + 1);
       payments.set(token, { ...JSON.parse(raw), status: "INITIALIZED" });
       return json({ token, url: fake + "/pagar" });
@@ -337,24 +338,26 @@ try {
   };
   const kit = { id: "P1", kind: "kit", total: 19000 };
   assert.equal((await max("buy", kit)).status, 400, "falta la dirección");
+  outage = true;
+  assert.equal((await max("buy", { ...kit, shipping })).status, 502);
+  outage = false;
+  assert.equal((await panel("")).orders[0].status, "failed", "nunca partió");
   const box = (await max("buy", { ...kit, shipping })).body;
   assert.equal(await pay(box.token), "/?pago=sobre");
   let info = await panel("");
   const order = info.orders.find((o) => o.kind === "kit");
   assert.equal(order.shipping.comuna, "Ñuñoa");
   assert.ok(!("token" in order));
+  assert.match(order.code, /^\d{5}$/);
   assert.equal((await card(max, "P1")).available, false);
   await panel("ship", { id: order.id, delivery: "Despachado", tracking: "77" });
-  assert.equal((await max("redeem", { code: "AAAAA-AAAAA" })).status, 400);
+  assert.equal((await max("redeem", { code: "9" })).status, 400);
   assert.equal(
     (await luz("redeem", { code: order.code })).status,
     400,
     "quien ya tiene el caso no gasta el código",
   );
-  assert.equal(
-    (await max("redeem", { code: order.code.toLowerCase() })).status,
-    200,
-  );
+  assert.equal((await max("redeem", { code: " " + order.code })).status, 200);
   assert.equal((await card(max, "P1")).available, true);
   assert.equal((await max("redeem", { code: order.code })).status, 400);
   await panel("refund", { id: order.id });
@@ -370,6 +373,10 @@ try {
   // Un caso gratis que pasa a pagado sigue abierto para quienes ya estaban
   await panel("price", { id: "G1", price: 4000, kitPrice: 0 });
   assert.equal((await card(max, "G1")).available, true);
+  // Adivinar códigos se corta rápido y la cuenta queda en espera
+  let last;
+  for (let i = 0; i < 7; i++) last = await max("redeem", { code: "9" });
+  assert.equal(last.status, 429);
   step("Sobre, despacho, código, devolución y pago manual");
 
   // Google
@@ -395,7 +402,21 @@ try {
     403,
     "sin términos no compra",
   );
-  assert.equal((await g.call("preferences", { terms: true })).body.terms, true);
+  assert.equal(
+    (await g.call("preferences", { terms: true, name: "lúz" })).status,
+    409,
+    "el nombre de usuario de Luz es suyo",
+  );
+  const agreed = await g.call("preferences", { terms: true, name: "Gabi P" });
+  assert.equal(agreed.body.terms, true);
+  assert.equal(agreed.body.name, "Gabi P");
+  // Otra persona con el mismo nombre en Google recibe uno libre
+  const namesake = await google({
+    sub: "9",
+    email: "g2@example.org",
+    name: "Luz",
+  });
+  assert.match((await namesake.call("session")).body.name, /^Luz\d{4}$/);
   // Al enlazar un correo no verificado, la contraseña y sesión anteriores caducan
   await google({ sub: "2", email: "max@example.org", name: "Max" });
   assert.equal((await max("session")).body, null);
@@ -446,7 +467,7 @@ try {
           ),
           size + " sin desborde",
         );
-      await page.getByLabel("Nombre o alias").fill(name);
+      await page.getByLabel("Nombre de usuario").fill(name);
       await page.getByLabel("Correo electrónico").fill(size + "@example.org");
       await page.getByLabel("Contraseña", { exact: true }).fill(password);
       await page
@@ -501,7 +522,7 @@ try {
   );
   // Un cambio del panel llega a la app abierta sin recargarla ni actualizarla
   const phone = await open(b, "movil", url);
-  await phone.getByLabel("Nombre o alias").fill("Eva");
+  await phone.getByLabel("Nombre de usuario").fill("Eva");
   await phone.getByLabel("Correo electrónico").fill("eva@example.org");
   await phone.getByLabel("Contraseña", { exact: true }).fill(password);
   await phone

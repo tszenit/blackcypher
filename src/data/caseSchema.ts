@@ -139,6 +139,8 @@ export type CaseSchema = {
   level?: string;
   hours?: string;
   cover: string;
+  // Foto del catálogo que se sube desde el panel. Sin ella se dibuja el sobre.
+  photo?: string;
   price: number;
   kitPrice?: number;
   offers?: Record<"digital" | "kit", Offer>;

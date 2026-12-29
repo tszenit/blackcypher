@@ -41,7 +41,7 @@ export async function open(b, size, url) {
 export const button = (page, name) =>
   page.getByRole("button", { name, exact: true }).filter({ visible: true });
 export async function register(page, name, email, password) {
-  await page.getByLabel("Nombre o alias").fill(name);
+  await page.getByLabel("Nombre de usuario").fill(name);
   await page.getByLabel("Correo electrónico").fill(email);
   await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByLabel("Repite tu contraseña", { exact: true }).fill(password);

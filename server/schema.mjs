@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { slots } from "./dossier.mjs";
+import { cover, slots } from "./dossier.mjs";
 const text = (length = 4096) => z.string().trim().min(1).max(length);
 const doc = z.object({ title: text(100), text: text(16000) });
 const path = text(16000).regex(/^[Mm][MmLlHhVvAaQqCcZzSsTt0-9 .,+\n-]+$/);
@@ -381,6 +381,8 @@ export const schema = z
   .superRefine((c, ctx) => {
     const issue = (message) => ctx.addIssue({ code: "custom", message });
     const files = slots(c).map((x) => x.slot);
+    if (files.includes(cover.slot))
+      issue("«portada» está reservado para la foto del catálogo.");
     if (new Set(files).size !== files.length)
       issue("Cada archivo necesita un nombre distinto.");
     const culprit = c.dossier ? c.dossier.report.person : c.culprit;
@@ -441,7 +443,15 @@ export const password = z
   .min(10)
   .max(128)
   .refine((s) => s.trim().length >= 10);
-export const display = text(60);
+// El nombre de usuario es único: `alias` ignora mayúsculas, tildes, espacios y signos.
+export const display = text(20)
+  .min(3)
+  .regex(/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u);
+export const alias = (name) =>
+  name
+    .normalize("NFD")
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .toLowerCase();
 export const note = text(1200);
 
 const line = (n) => z.string().trim().max(n).default("");

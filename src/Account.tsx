@@ -14,7 +14,14 @@ import {
 import { useEffect, useState } from "react";
 import { Button, Password, Modal } from "./ui/base";
 import { useAccount, manage, loadCatalog } from "./store";
-import { online, request, message, pesos, type Profile } from "./service";
+import {
+  online,
+  request,
+  message,
+  pesos,
+  trial,
+  type Profile,
+} from "./service";
 import { LegalLinks } from "./Legal";
 import { printPage } from "./print";
 import { stage, useCase, useNav } from "./nav";
@@ -98,14 +105,16 @@ function Purchases() {
         }}
       >
         <label>
-          ¿Tienes un código del sobre?
+          ¿Tienes un código del sobre? Son 5 dígitos
           <input
             name="code"
             required
-            maxLength={14}
-            placeholder="XXXXX-XXXXX"
+            inputMode="numeric"
+            pattern="[0-9]{5}"
+            title="Son 5 dígitos"
+            maxLength={5}
+            placeholder="00000"
             className="font-mono"
-            autoCapitalize="characters"
             autoComplete="off"
           />
         </label>
@@ -169,7 +178,7 @@ export function Account() {
           <h2>{user.name}</h2>
           <p>{user.email}</p>
           <small className="badge">
-            {online ? "Cuenta conectada" : "Cuenta local"}
+            {online && !trial ? "Cuenta conectada" : "Cuenta local"}
           </small>
           <code className="block mt-2">{user.id}</code>
         </div>

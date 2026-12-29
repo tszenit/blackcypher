@@ -1,5 +1,6 @@
 // Expediente continuo: secretos, cadena de claves, archivos del panel, impresión e interfaz.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dossier } from "./muestra.mjs";
 import {
   browser,
@@ -72,7 +73,7 @@ try {
 
   let saved = await boss("admin", { op: "save", data: dossier });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
-  assert.equal(saved.body[0].files.length, 9);
+  assert.equal(saved.body[0].files.length, 10, "nueve del caso y la foto");
   assert.ok(saved.body[0].files.every((f) => !f.url));
 
   // Archivos: solo el propietario sube, con el formato correcto y desde la misma página
@@ -291,7 +292,7 @@ try {
         });
       };
       await button(page, "Crear cuenta").click();
-      await page.getByLabel("Nombre o alias").fill(size);
+      await page.getByLabel("Nombre de usuario").fill(size);
       await page.getByLabel("Correo electrónico").fill(size + "@example.org");
       await page.getByLabel("Contraseña", { exact: true }).fill(password);
       await page
@@ -563,6 +564,36 @@ try {
   await page.getByText("faltan 3").waitFor();
   await button(page, "Quitar Viñeta 2: el sobre").click();
   await page.getByText("faltan 4").waitFor();
+  // La foto del catálogo la ve cualquier cuenta, también en la ficha sin acceso
+  const reader = client(port);
+  await reader("register", {
+    name: "Lectora",
+    email: "lectora@example.org",
+    password,
+    terms: true,
+  });
+  const photo = async () =>
+    (await reader("catalog")).body.find((c) => c.id === dossier.id).photo;
+  assert.equal(await photo(), undefined);
+  await page
+    .getByLabel("Subir Foto del catálogo")
+    .setInputFiles({ name: "foto.PNG", mimeType: "", buffer: png });
+  await page.getByRole("img", { name: /^Portada de/ }).waitFor();
+  const shown = await fetch(url + (await photo()), {
+    headers: { Cookie: reader.cookie() },
+  });
+  assert.equal(shown.headers.get("content-type"), "image/png");
+  assert.equal((await fetch(url + (await photo()))).status, 404, "sin cuenta");
+  // Exportar entrega el caso con sus archivos, listo para importarlo en otro servidor
+  const [exported] = await Promise.all([
+    page.waitForEvent("download"),
+    button(page, "Exportar completo").click(),
+  ]);
+  const whole = JSON.parse(readFileSync(await exported.path(), "utf8"));
+  assert.equal(
+    whole.media.portada,
+    "data:image/png;base64," + png.toString("base64"),
+  );
   await page.screenshot({
     path: "test-results/expediente-panel.png",
     fullPage: true,
