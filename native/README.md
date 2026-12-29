@@ -36,7 +36,7 @@ BC_HTML=../test-results/Black-Cypher-creador.html npm run prepare:web && npx cap
 cd android && ./gradlew -Pcreador assembleDebug
 ```
 
-En Windows usa `npx electron-builder --win portable` con `-c.appId=cl.blackcypher.creador -c.productName="BC Creador" -c.extraMetadata.name=bc-creador -c.extraMetadata.productName="BC Creador"`. «Exportar completo» deja en Descargas un JSON con todos los archivos, listo para importarlo en el panel del servidor.
+En Windows usa `npx electron-builder --win portable` con `-c.appId=cl.blackcypher.creador -c.productName="BC Creador" -c.extraMetadata.name=bc-creador -c.extraMetadata.productName="BC Creador" "-c.win.artifactName=BC-Creador.exe"`. «Exportar completo» deja en Descargas un JSON con todos los archivos, listo para importarlo en el panel del servidor.
 
 ## Edición conectada
 
