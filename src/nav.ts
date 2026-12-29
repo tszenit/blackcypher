@@ -1,4 +1,3 @@
-import { useStore } from "./store";
 import { create } from "zustand";
 import {
   catalog,
@@ -6,7 +5,7 @@ import {
   type CaseSchema,
   type Section,
 } from "./data/caseSchema";
-import { useAccount, type RecordData } from "./store";
+import { blank, useAccount, useStore, type RecordData } from "./store";
 // Solo la sección Documentos puede repetirse, por eso se distingue por su título.
 export const pageOf = (s: Section) =>
   s.kind === "Documentos" ? (`Sección:${s.title}` as const) : s.kind;
@@ -50,17 +49,47 @@ export function useCase() {
       cases: { ...fresh.cases, [id]: { ...fresh.cases[id], ...v } },
     });
   }
-  function enter() {
-    patch({ started: true });
-    if (!c.dossier) useNav.setState({ launch: true });
-    go(firstPage(c));
-  }
+  const enter = () => openCase(c);
   function find(key: string) {
     const current = useStore.getState().accounts[user.email]?.cases[id];
     if (!current || current.found.includes(key)) return;
     patch({ found: [...current.found, key] });
   }
   return { c, r, find, patch, enter, go, user, update };
+}
+// En qué va cada caso y cómo se llama su botón, igual en toda la app.
+export function stage(c: CaseSchema, r?: RecordData) {
+  // Un expediente recién abierto o reiniciado parte otra vez por la cinemática.
+  if (!r?.started || (c.dossier && !r.found.length))
+    return { action: "Abrir caso", note: "" };
+  if (r.solved) return { action: "Revisar caso", note: "resuelto" };
+  const read = r.found.filter((x) => x.startsWith("doc:")).length;
+  return {
+    action: "Continuar caso",
+    note: read
+      ? `en curso, ${read} de ${c.dossier?.items.length} piezas leídas`
+      : "en curso",
+  };
+}
+// Abre un caso desde la biblioteca o el catálogo y vuelve a la sección donde quedó.
+export function openCase(c: CaseSchema, page?: Page) {
+  const state = useStore.getState(),
+    user = state.accounts[state.current],
+    old = user.cases[c.id],
+    pages = c.dossier ? [] : sectionsOf(c).map(pageOf);
+  state.save({
+    ...user,
+    cases: {
+      ...user.cases,
+      [c.id]: {
+        ...(old ?? blank()),
+        ...(!page && { started: true }),
+      },
+    },
+  });
+  if (!page && !c.dossier && !old?.started) useNav.setState({ launch: true });
+  const last = pages.find((x) => x === old?.page);
+  useNav.getState().go(page ?? last ?? firstPage(c), c.id);
 }
 export function percent(r: RecordData) {
   return r.solved ? 100 : Math.min(90, 10 + r.found.length * 10);

@@ -17,7 +17,7 @@ import { useAccount, manage, loadCatalog } from "./store";
 import { online, request, message, pesos, type Profile } from "./service";
 import { LegalLinks } from "./Legal";
 import { printPage } from "./print";
-import { useCase, useNav } from "./nav";
+import { stage, useCase, useNav } from "./nav";
 import { label } from "./data/caseSchema";
 
 type Purchase = {
@@ -274,7 +274,7 @@ export function Account() {
   );
 }
 export function Backup() {
-  const { c, enter } = useCase();
+  const { c, r, enter } = useCase();
   const [index, set] = useState(-1);
   const doc = c.base[index];
   return (
@@ -307,7 +307,7 @@ export function Backup() {
         </div>
       </div>
       <Button className="primary" onClick={enter}>
-        Entrar al caso
+        {stage(c, r).action}
       </Button>
       {doc && (
         <Modal title="Vista previa A4" close={() => set(-1)}>

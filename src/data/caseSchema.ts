@@ -82,8 +82,19 @@ export type External = {
     dispatch?: { name: string; text: string; label: string; button: string };
   };
 };
+// Una viñeta animada. `shot` lleva la cámara de un punto a otro: x e y en porcentaje
+// de la imagen y acercamiento. Cada capa se desplaza (en %) y crece por su cuenta.
+export type Panel = {
+  when: string;
+  title?: string;
+  text: string;
+  media: Media;
+  shot?: { from: number[]; to: number[] };
+  layers?: { media: Media; to: number[] }[];
+  mood?: ("lluvia" | "ventana" | "relampago" | "balizas")[];
+};
 export type Dossier = {
-  intro?: { when: string; title?: string; text: string; media: Media }[];
+  intro?: Panel[];
   items: {
     id: string;
     title: string;
@@ -157,6 +168,16 @@ export type CaseSchema = {
   tracks?: { name: string; reverse?: string; src?: string }[];
   cameras?: { name: string; photo: string }[];
   desktop?: Record<string, string>;
+  // Avance guardado en la cuenta, con la forma de RecordData.
+  progress?: {
+    doc?: string;
+    solved: boolean;
+    notes: string;
+    status: Record<string, string>;
+    found: string[];
+    hints: Hint[];
+    saved: number;
+  };
 };
 export const label = (c: CaseSchema) => "Caso #" + c.id + ": " + c.title;
 // Un expediente sin lista propia usa las cinco secciones clásicas.

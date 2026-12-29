@@ -374,6 +374,7 @@ function catalogFor(uid) {
       return available
         ? {
             ...forPlayer(uid, c),
+            progress: progressOf(uid, c.id),
             ...card,
             hasCode: !!solution,
             available,
@@ -397,6 +398,15 @@ const filesOf = (id) =>
       },
     ]),
   );
+// El avance viaja con el catálogo: así otro equipo ofrece continuar y no empezar.
+function progressOf(uid, id) {
+  const row = one(
+    "SELECT data,saved FROM progress WHERE uid=? AND caseid=?",
+    uid,
+    id,
+  );
+  return row && { ...JSON.parse(row.data), saved: row.saved };
+}
 // Deja en el caso solo lo que el jugador ya abrió, con los archivos que puede pedir.
 function forPlayer(uid, c) {
   if (!c.dossier) return c;

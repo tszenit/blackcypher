@@ -17,6 +17,16 @@ Primero, en la raíz: `npm ci && npm run portable`. Después, en esta carpeta: `
 - «Imprimir o guardar en PDF» usa `window.print()` en Windows. Android y iOS abren la impresión del sistema con un puente propio (`MainActivity.java` y `SceneDelegate.swift`, llamados desde `src/print.ts`). Los paquetes anteriores al hito 20 no lo traen: hay que compilarlos de nuevo.
 - Las claves de firma quedan fuera del repositorio.
 
+## Edición de prueba con un caso adentro
+
+Mientras no haya servidor público, `node tests/recorrido.mjs` genera `test-results/Black-Cypher-app.html` si existe `release/expediente-01.json`. Se empaqueta así:
+
+```sh
+BC_HTML=../test-results/Black-Cypher-app.html npm run android
+```
+
+Sirve igual para `windows`. Guarda el avance en el equipo y no usa red. El paquete contiene las respuestas del caso: entrégalo solo a gente de confianza y no lo subas al repositorio.
+
 ## Edición conectada
 
 Con el servidor público en línea, compila las apps apuntando a él. Los precios, casos y promociones cambian desde el panel sin publicar otra versión.

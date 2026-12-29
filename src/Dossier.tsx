@@ -23,13 +23,14 @@ import {
   X,
 } from "lucide-react";
 import { Button, Change, Modal } from "./ui/base";
-import { useCase, useNav } from "./nav";
+import { stage, useCase, useNav } from "./nav";
 import { label } from "./data/caseSchema";
 import type { Dossier as Data, Ending, Hint } from "./data/caseSchema";
 import { useStore, type RecordData } from "./store";
 import { message, request } from "./service";
 import { printPage } from "./print";
-import { Blocks, digits, Morse, Picture, useDossier, useFile } from "./Pieces";
+import { Blocks, digits, Morse, useDossier, useFile } from "./Pieces";
+import { Cinema } from "./Cinema";
 import { Station, Systems } from "./Station";
 import { Team } from "./Social";
 import "./styles/dossier.css";
@@ -150,113 +151,6 @@ function useSaving() {
   };
 }
 
-// ---------- Cómic de apertura
-function Rain() {
-  const ref = useRef<HTMLCanvasElement>(null),
-    reduce = useReducedMotion();
-  useEffect(() => {
-    const canvas = ref.current!,
-      ctx = canvas.getContext("2d");
-    if (reduce || !ctx) return;
-    const fit = () => {
-      canvas.width = canvas.clientWidth;
-      canvas.height = canvas.clientHeight;
-    };
-    fit();
-    const watch = new ResizeObserver(fit);
-    watch.observe(canvas);
-    const drops = Array.from({ length: 90 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      size: 10 + Math.random() * 18,
-      speed: 0.008 + Math.random() * 0.01,
-      alpha: 0.06 + Math.random() * 0.2,
-    }));
-    let id = 0;
-    const draw = () => {
-      const { width: w, height: h } = canvas;
-      ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = "#b9d8f5";
-      for (const p of drops) {
-        p.y = p.y > 1 ? -0.05 : p.y + p.speed;
-        ctx.globalAlpha = p.alpha;
-        ctx.beginPath();
-        ctx.moveTo(p.x * w, p.y * h);
-        ctx.lineTo(p.x * w - p.size * 0.22, p.y * h + p.size);
-        ctx.stroke();
-      }
-      id = requestAnimationFrame(draw);
-    };
-    draw();
-    return () => {
-      cancelAnimationFrame(id);
-      watch.disconnect();
-    };
-  }, [reduce]);
-  return <canvas ref={ref} aria-hidden className="drizzle" />;
-}
-function Intro({ close }: { close: () => void }) {
-  const { d, c } = useDossier();
-  const [index, set] = useState(0);
-  const scenes = d.intro!,
-    scene = scenes[index],
-    last = index === scenes.length - 1;
-  return (
-    <div className="comic">
-      <Rain />
-      <div className="comic-page">
-        <div className="panel-art">
-          {/* Todas las viñetas quedan cargadas para que el corte sea limpio. */}
-          {scenes.map((s, i) => (
-            <div
-              key={s.media.slot}
-              data-on={i === index}
-              aria-hidden={i !== index}
-            >
-              <Picture media={s.media} />
-            </div>
-          ))}
-        </div>
-        <div className="caption">
-          <div className="kicker">
-            <span>{scene.when}</span>
-            <span>
-              {String(index + 1).padStart(2, "0")} /{" "}
-              {String(scenes.length).padStart(2, "0")}
-            </span>
-          </div>
-          <div aria-live="polite">
-            <Change id={String(index)}>
-              <h1 className="serif">{scene.title ?? c.title}</h1>
-              <p>{scene.text}</p>
-            </Change>
-          </div>
-          <div className="line">
-            <span className="strokes" aria-hidden>
-              {scenes.map((s, i) => (
-                <i key={s.media.slot} data-on={i === index} />
-              ))}
-            </span>
-            <span className="choices">
-              <Button disabled={!index} onClick={() => set(index - 1)}>
-                Anterior
-              </Button>
-              {!last && <Button onClick={close}>Omitir intro</Button>}
-              <Button
-                className="primary"
-                autoFocus
-                onClick={() => (last ? close() : set(index + 1))}
-              >
-                {last ? "Abrir expediente" : "Siguiente"}
-              </Button>
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ---------- Papeles del sobre, antes de abrir el caso
 function Sheets({ items }: { items: Item[] }) {
   const { c } = useCase();
@@ -290,7 +184,7 @@ function Papers() {
         <h1 className="serif">{c.title}</h1>
         <p>{c.summary}</p>
         <Button className="primary" onClick={enter}>
-          {r.started ? "Volver al caso" : "Abrir el caso"}
+          {stage(c, r).action}
         </Button>
       </div>
       <div className="papers-list">
@@ -589,7 +483,8 @@ type Sheet = "" | "report" | "restart" | "leave" | "systems";
 function Desk() {
   const { d, c, r, find, patch, go, send } = useDossier();
   const { save, note, failed } = useSaving();
-  const [view, look] = useState<View>("list"),
+  // En el teléfono, continuar un caso abre el documento donde quedó.
+  const [view, look] = useState<View>(r.doc ? "doc" : "list"),
     [sheet, open] = useState<Sheet>(""),
     [station, enter] = useState(false),
     [orienting, orient] = useState(false),
@@ -677,7 +572,8 @@ function Desk() {
   return (
     <>
       {intro ? (
-        <Intro
+        <Cinema
+          hold={!!sheet}
           close={() => {
             find("intro");
             play(false);

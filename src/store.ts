@@ -25,7 +25,21 @@ export type RecordData = {
   doc?: string;
   hints?: Hint[];
   saved?: number;
+  // Última sección abierta de un caso con secciones.
+  page?: string;
 };
+export const blank = (): RecordData => ({
+  ready: true,
+  started: false,
+  solved: false,
+  delivery: false,
+  amount: 0,
+  method: "Acceso digital",
+  date: new Date().toLocaleString("es-CL"),
+  notes: "",
+  status: {},
+  found: [],
+});
 export type Account = Profile & {
   hash?: string;
   alerts: boolean;
@@ -140,9 +154,28 @@ export const useStore = create<State>((set, get) => ({
 export async function loadCatalog() {
   const email = useStore.getState().current;
   const list = await request<CaseSchema[]>("catalog");
-  if (email !== useStore.getState().current) return;
+  const { accounts, current, save } = useStore.getState();
+  if (email !== current) return;
   replaceCatalog(list);
+  const user = accounts[current],
+    cases = adopt(user.cases, list);
+  if (cases !== user.cases) save({ ...user, cases });
   useStore.setState((s) => ({ version: s.version + 1 }));
+}
+// Trae lo guardado en la cuenta para los casos que este equipo todavía no conoce.
+function adopt(cases: Account["cases"], list: CaseSchema[]) {
+  const news = list.filter((c) => c.progress && !cases[c.id]?.started);
+  return news.length
+    ? {
+        ...cases,
+        ...Object.fromEntries(
+          news.map((c) => [
+            c.id,
+            { ...blank(), ...cases[c.id], started: true, ...c.progress },
+          ]),
+        ),
+      }
+    : cases;
 }
 export function updateCase(id: string, change: Partial<CaseSchema>) {
   replaceCatalog(catalog.map((c) => (c.id === id ? { ...c, ...change } : c)));
@@ -158,7 +191,7 @@ export async function connect(profile: Profile) {
   useStore.getState().save({
     ...profile,
     code: "",
-    cases: progress.cases,
+    cases: adopt(progress.cases, list),
     alerts: progress.alerts,
   });
 }

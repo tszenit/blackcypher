@@ -455,8 +455,7 @@ try {
       await page.getByRole("link", { name: "Autorizar" }).click();
       await page.getByRole("heading", { name: "Mis casos" }).waitFor();
       await button(page, "Catálogo").first().click();
-      await item.getByRole("button", { name: "Ver expediente" }).click();
-      await button(page, "Entrar al caso").click();
+      await item.getByRole("button", { name: "Abrir caso" }).click();
       await page.getByText("TEXTO-PAGADO").first().waitFor();
       assert.equal(await button(page, "Terminal").count(), 0);
       await button(page, "Testigos").first().waitFor();

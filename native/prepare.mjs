@@ -9,7 +9,11 @@ if (url && new URL(url).origin !== url)
   );
 if (url && !url.startsWith("https://")) throw Error("BC_URL debe usar HTTPS.");
 mkdirSync(at("www/"), { recursive: true });
-copyFileSync(at("../dist/Black-Cypher.html"), at("www/index.html"));
+// BC_HTML empaqueta otro HTML, por ejemplo la app de prueba con un caso adentro.
+copyFileSync(
+  process.env.BC_HTML ?? at("../dist/Black-Cypher.html"),
+  at("www/index.html"),
+);
 writeFileSync(at("www/server.json"), JSON.stringify({ url }));
 writeFileSync(
   at("www/error.html"),

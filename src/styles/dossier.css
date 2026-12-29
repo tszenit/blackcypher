@@ -95,6 +95,7 @@
 }
 .expediente .primary:hover:not(:disabled) {
   background: var(--ice);
+  box-shadow: 0 6px 26px -8px #4c9bf5b3;
 }
 .expediente .danger:hover:not(:disabled) {
   background: var(--blood);
@@ -183,112 +184,274 @@
   color: #a9b7c8;
 }
 
-/* Cómic */
-.comic {
+/* Cinemática */
+.cinema {
   position: relative;
   isolation: isolate;
-  display: grid;
-  min-height: 100dvh;
-  padding: calc(16px + var(--safe-top)) var(--pad) 20px;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #030406;
+  padding-top: var(--safe-top);
 }
-.comic .drizzle {
-  background: none;
-  border: 0;
+.cinema[data-paused="true"] * {
+  animation-play-state: paused !important;
+}
+.expediente .skip {
+  position: absolute;
+  z-index: 5;
+  top: calc(14px + var(--safe-top));
+  right: 14px;
+  min-height: 42px;
+  font-size: 14px;
+  background: #050608b3;
+}
+.opening {
+  margin: auto;
+  padding: 24px;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+  animation: opening 3.4s both;
+}
+.opening h1 {
+  font-size: clamp(34px, 7vw, 72px);
+  line-height: 1.1;
+  text-wrap: balance;
+  animation: unveil 1.5s 0.5s var(--ease) both;
+}
+@keyframes opening {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  18%,
+  84% {
+    opacity: 1;
+  }
+}
+@keyframes unveil {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 -2% -10%);
+  }
+}
+.film {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+}
+.shot {
   position: absolute;
   inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.comic-page {
-  width: min(100%, 940px, 104dvh);
-  margin: auto;
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--slab);
-  box-shadow: 0 28px 90px #000000d9;
-}
-.panel-art {
-  position: relative;
-  aspect-ratio: 16 / 9;
   overflow: hidden;
   background: #06080d;
 }
-.panel-art > div {
+/* Cada viñeta entra cortando a la anterior en diagonal, como al pasar de cuadro. */
+.shot + .shot {
+  animation: cut 0.75s cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.shot:only-child {
+  animation: appear 0.9s both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cut {
+  from {
+    clip-path: polygon(112% 0, 124% 0, 124% 100%, 100% 100%);
+  }
+  to {
+    clip-path: polygon(0 0, 124% 0, 124% 100%, -12% 100%);
+  }
+}
+/* La cámara recorre la imagen completa sin mostrar nunca un borde vacío. */
+.frame {
+  --w: max(100cqw, 100cqh * 16 / 9);
+  --h: max(100cqh, 100cqw * 9 / 16);
   position: absolute;
-  inset: 0;
+  width: var(--w);
+  height: var(--h);
   display: grid;
-  opacity: 0;
-  transition: opacity 0.7s;
+  transform-origin: 0 0;
+  will-change: transform;
+  transform: translate(
+      clamp(
+        100cqw - var(--w) * var(--z1),
+        50cqw - var(--w) * var(--z1) * var(--x1),
+        0px
+      ),
+      clamp(
+        100cqh - var(--h) * var(--z1),
+        50cqh - var(--h) * var(--z1) * var(--y1),
+        0px
+      )
+    )
+    scale(var(--z1));
+  animation: camera calc(var(--time) + 1s) cubic-bezier(0.3, 0.1, 0.3, 1) both;
 }
-.panel-art > [data-on="true"] {
-  opacity: 1;
+@keyframes camera {
+  from {
+    transform: translate(
+        clamp(
+          100cqw - var(--w) * var(--z0),
+          50cqw - var(--w) * var(--z0) * var(--x0),
+          0px
+        ),
+        clamp(
+          100cqh - var(--h) * var(--z0),
+          50cqh - var(--h) * var(--z0) * var(--y0),
+          0px
+        )
+      )
+      scale(var(--z0));
+  }
 }
-.panel-art img {
+.frame img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.panel-art > [data-on="true"] img {
-  animation: approach 14s var(--ease) both;
+.frame .layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+  transform: translate(var(--dx), var(--dy)) scale(var(--ds));
+  animation: drift calc(var(--time) + 1s) linear both;
 }
-@keyframes approach {
+@keyframes drift {
   from {
-    transform: scale(1);
+    transform: none;
+  }
+}
+.film .drizzle {
+  background: none;
+  border: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.lightning,
+.sirens {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+/* Dos destellos suaves y separados: nunca más de tres por segundo. */
+.lightning {
+  opacity: 0;
+  background: linear-gradient(200deg, #d5e8ff, #6f9fd0 60%, transparent);
+  animation: lightning 9s 1.4s both;
+}
+@keyframes lightning {
+  0%,
+  5%,
+  14%,
+  100% {
+    opacity: 0;
+  }
+  2% {
+    opacity: 0.34;
+  }
+  8% {
+    opacity: 0.2;
+  }
+}
+.sirens {
+  opacity: 0.4;
+  background: radial-gradient(60% 55% at 0 88%, #d1203a, transparent);
+  animation: siren 1.5s ease-in-out infinite alternate;
+}
+.sirens::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(50% 50% at 100% 85%, #2463d8, transparent);
+}
+@keyframes siren {
+  from {
+    opacity: 0.12;
   }
   to {
-    transform: scale(1.06);
+    opacity: 0.55;
   }
 }
-/* La lluvia pasa por delante de la viñeta y por detrás del texto. */
 .caption {
-  position: relative;
-  z-index: 2;
+  flex: none;
+  width: min(100%, 1120px);
+  margin-inline: auto;
   display: grid;
   gap: 12px;
-  padding: 20px clamp(18px, 3vw, 30px) 22px;
-}
-.caption .kicker span:last-child {
-  white-space: nowrap;
+  padding: 18px clamp(18px, 3vw, 30px) calc(18px + var(--safe-bottom));
 }
 .caption .kicker {
   display: flex;
   justify-content: space-between;
   gap: 16px;
 }
-.caption [aria-live] {
-  min-height: 7.6em;
+.caption .kicker span:last-child {
+  white-space: nowrap;
 }
-.caption h1 {
-  font-size: clamp(21px, 3vw, 29px);
+.telling {
+  min-height: 6.4em;
+}
+.telling h1 {
+  font-size: clamp(22px, 3vw, 31px);
   line-height: 1.2;
   margin-bottom: 8px;
+  animation: unveil 0.8s 0.25s var(--ease) both;
 }
-.caption p {
-  color: #b8c2d1;
-  line-height: 1.65;
-  max-width: 68ch;
+.telling p {
+  color: #c3cedb;
+  line-height: 1.6;
+  max-width: 82ch;
+}
+/* El relato aparece palabra por palabra, al ritmo de una voz. */
+.telling span {
+  animation: appear 0.45s calc(0.6s + var(--n) * 0.09s) both;
 }
 .caption .line {
   flex-wrap: wrap;
 }
 .strokes {
   display: flex;
-  gap: 7px;
+  flex: 1;
+  gap: 6px;
+  max-width: 300px;
+  min-width: 140px;
 }
 .strokes i {
-  width: 24px;
+  flex: 1;
   height: 3px;
   border-radius: 2px;
+  overflow: hidden;
   background: #7b859647;
-  transition: width 0.25s;
 }
-.strokes [data-on="true"] {
-  width: 40px;
+.strokes [data-past="true"],
+.strokes b {
   background: var(--ice);
 }
-
+.strokes b {
+  display: block;
+  height: 100%;
+  transform-origin: 0 0;
+  animation: fill linear both;
+}
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
 /* Papeles del sobre */
 .papers {
   max-width: 1080px;
@@ -382,6 +545,7 @@
 
 /* Barra superior */
 .room {
+  animation: appear 0.5s;
   display: flex;
   flex-direction: column;
   height: 100dvh;
@@ -1589,6 +1753,12 @@ p.slab,
   .caption .choices {
     width: 100%;
   }
+  .telling {
+    min-height: 9.6em;
+  }
+  .strokes {
+    max-width: none;
+  }
   .caption .choices .primary {
     margin-left: auto;
   }
@@ -1656,6 +1826,19 @@ p.slab,
   }
   .floor .number {
     font-size: 30px;
+  }
+}
+/* Teléfono acostado: la viñeta a un lado y el relato al otro. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .cinema {
+    flex-direction: row;
+  }
+  .caption {
+    width: 44%;
+    margin: 0;
+    align-content: end;
+    padding-top: 60px;
+    overflow-y: auto;
   }
 }
 @media print {

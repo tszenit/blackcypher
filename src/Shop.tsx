@@ -9,7 +9,7 @@ import {
 import { catalog, label, type CaseSchema, type Offer } from "./data/caseSchema";
 import { BlackCypherLogo, Button } from "./ui/base";
 import { Frame, Hero, Money } from "./Hero";
-import { useCase, percent, useNav, firstPage } from "./nav";
+import { openCase, percent, stage, useCase } from "./nav";
 import { loadCatalog } from "./store";
 import { message, online, pesos, useConfig } from "./service";
 import { Checkout } from "./Checkout";
@@ -47,7 +47,7 @@ function Envelope({ c }: { c: CaseSchema }) {
   );
 }
 export function Shop({ library }: { library: boolean }) {
-  const { user, go, update } = useCase();
+  const { user, go } = useCase();
   const [busy, wait] = useState(false),
     [info, set] = useState(notice),
     [buying, buy] = useState<{ c: CaseSchema; kind: "digital" | "kit" }>();
@@ -76,31 +76,6 @@ export function Shop({ library }: { library: boolean }) {
     } finally {
       wait(false);
     }
-  }
-  function view(x: CaseSchema) {
-    const record = user.cases[x.id];
-    if (!record)
-      update({
-        cases: {
-          ...user.cases,
-          [x.id]: {
-            ready: true,
-            started: false,
-            solved: false,
-            delivery: false,
-            amount: 0,
-            method: "Acceso digital",
-            date: new Date().toLocaleString("es-CL"),
-            notes: "",
-            status: {},
-            found: [],
-          },
-        },
-      });
-    if (record?.started) {
-      if (!x.dossier) useNav.setState({ launch: true });
-      go(firstPage(x), x.id);
-    } else go("Respaldo PDF", x.id);
   }
   const kits = !library && list.some((x) => x.kitPrice);
   return (
@@ -223,7 +198,8 @@ export function Shop({ library }: { library: boolean }) {
       ) : (
         <div className="products">
           {list.map((x) => {
-            const item = user.cases[x.id];
+            const item = user.cases[x.id],
+              now = stage(x, item);
             const kind = kits && kit && x.kitPrice ? "kit" : "digital",
               sale = kind === "kit" || !x.available,
               price = sale ? x.offers?.[kind] : undefined;
@@ -237,10 +213,7 @@ export function Shop({ library }: { library: boolean }) {
                       {[
                         x.level && "Nivel " + x.level.toLowerCase(),
                         x.hours || x.category,
-                        x.available &&
-                          (item?.solved
-                            ? "resuelto"
-                            : item?.started && "en curso"),
+                        x.available && now.note,
                       ]
                         .filter(Boolean)
                         .join(", ")}
@@ -268,8 +241,13 @@ export function Shop({ library }: { library: boolean }) {
                       </div>
                     )}
                     {x.available && (
-                      <Button className="primary" onClick={() => view(x)}>
-                        {item?.started ? "Abrir caso" : "Ver expediente"}
+                      <Button className="primary" onClick={() => openCase(x)}>
+                        {now.action}
+                      </Button>
+                    )}
+                    {x.available && x.dossier && (
+                      <Button onClick={() => openCase(x, "Respaldo PDF")}>
+                        Ver los papeles
                       </Button>
                     )}
                     {sale && (

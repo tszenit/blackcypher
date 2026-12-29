@@ -153,6 +153,8 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
     password: true,
   };
   let session = user;
+  // La app de prueba se instala de verdad: imprime, no trae amigos ficticios y recuerda.
+  const native = !!document.querySelector('meta[name="bc-app"]');
   const rows = samples.map((data) => ({ data, published: true, revision: 1 }));
   const now = Date.now(),
     fail = (text) => {
@@ -167,42 +169,65 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
       shipping: 3500,
       banner: "",
     },
-    promos: [
-      {
-        id: 1,
-        name: "Año Nuevo",
-        type: "percent",
-        value: 20,
-        kind: "all",
-        cases: [],
-        coupon: "",
-        theme: "anio-nuevo",
-        banner:
-          "Parte el año con un caso pendiente. Elige el tuyo, junta a tu gente y descubran quién miente.",
-        starts: now - 86400000,
-        ends: now + 864000000,
-        active: true,
-      },
-      {
-        id: 2,
-        name: "San Valentín",
-        type: "percent",
-        value: 15,
-        kind: "kit",
-        cases: [],
-        coupon: "",
-        theme: "san-valentin",
-        banner: "Un caso para resolver de a dos",
-        starts: now - 3600000,
-        ends: now + 45 * 86400000,
-        active: true,
-      },
-    ],
+    promos: samples.every((c) => !c.price)
+      ? []
+      : [
+          {
+            id: 1,
+            name: "Año Nuevo",
+            type: "percent",
+            value: 20,
+            kind: "all",
+            cases: [],
+            coupon: "",
+            theme: "anio-nuevo",
+            banner:
+              "Parte el año con un caso pendiente. Elige el tuyo, junta a tu gente y descubran quién miente.",
+            starts: now - 86400000,
+            ends: now + 864000000,
+            active: true,
+          },
+          {
+            id: 2,
+            name: "San Valentín",
+            type: "percent",
+            value: 15,
+            kind: "kit",
+            cases: [],
+            coupon: "",
+            theme: "san-valentin",
+            banner: "Un caso para resolver de a dos",
+            starts: now - 3600000,
+            ends: now + 45 * 86400000,
+            active: true,
+          },
+        ],
   };
-  const owned = new Set(),
-    opened = {},
-    progress = {},
+  // Donde el visor permite guardar, el avance sobrevive al cierre.
+  let kept = {};
+  try {
+    kept = JSON.parse(localStorage.getItem("bc-prueba")) ?? {};
+  } catch {}
+  const owned = new Set(kept.owned),
+    opened = Object.fromEntries(
+      Object.entries(kept.opened ?? {}).map(([id, x]) => [id, new Set(x)]),
+    ),
+    progress = kept.progress ?? {},
     tries = {};
+  const keep = () => {
+    try {
+      localStorage.setItem(
+        "bc-prueba",
+        JSON.stringify({
+          owned: [...owned],
+          opened: Object.fromEntries(
+            Object.entries(opened).map(([id, x]) => [id, [...x]]),
+          ),
+          progress,
+        }),
+      );
+    } catch {}
+  };
   const forPlayer = (c) =>
     c.dossier
       ? {
@@ -225,10 +250,12 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
       delivery = kit ? store.settings.shipping : 0;
     return { ...q, delivery, total: q.total + delivery };
   };
-  let friends = [
-    { id: "BC-LUZ", name: "Luz", state: "friend" },
-    { id: "BC-MAX", name: "Max", state: "received" },
-  ];
+  let friends = native
+    ? []
+    : [
+        { id: "BC-LUZ", name: "Luz", state: "friend" },
+        { id: "BC-MAX", name: "Max", state: "received" },
+      ];
   const notes = [
     { id: 1, author: "BC-LUZ", body: "Revisa la hora de la cerradura." },
   ];
@@ -244,6 +271,7 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
         .filter((r) => r.published)
         .map(({ data: c }) => ({
           ...forPlayer(c),
+          progress: progress[c.id],
           hasCode: !!c.solution,
           available: !c.price || owned.has(c.id),
           offers: {
@@ -310,8 +338,9 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
       return { dossier: rules.visible(dossier, opened[b.id]) };
     },
     save(b) {
-      progress[b.id] = b.data;
-      return { saved: Date.now(), merged: false, data: b.data };
+      const saved = Date.now();
+      progress[b.id] = { ...b.data, saved };
+      return { saved, merged: false, data: b.data };
     },
     hint: (b) =>
       rules.hint(
@@ -357,16 +386,17 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
       );
   });
   // El visor ignora la impresión en silencio: aquí se avisa.
-  window.print = () => {
-    const note = document.createElement("p");
-    note.role = "status";
-    note.textContent =
-      "Este recorrido no puede imprimir. En la app se abre la impresora de tu equipo, que también guarda en PDF.";
-    note.style.cssText =
-      "position:sticky;bottom:0;padding:14px;border-radius:8px;background:#132238;color:#fff";
-    (document.querySelector("dialog[open]") ?? document.body).append(note);
-    setTimeout(() => note.remove(), 7000);
-  };
+  if (!native)
+    window.print = () => {
+      const note = document.createElement("p");
+      note.role = "status";
+      note.textContent =
+        "Este recorrido no puede imprimir. En la app se abre la impresora de tu equipo, que también guarda en PDF.";
+      note.style.cssText =
+        "position:sticky;bottom:0;padding:14px;border-radius:8px;background:#132238;color:#fff";
+      (document.querySelector("dialog[open]") ?? document.body).append(note);
+      setTimeout(() => note.remove(), 7000);
+    };
   const real = window.fetch.bind(window);
   // El visor tampoco deja leer un archivo recién subido por su dirección.
   const blobs = new Map();
@@ -381,7 +411,9 @@ function simulate(samples, files, priceOf, inForce, rules, extend) {
     if (!String(url).startsWith("/api/")) return real(url, options);
     try {
       const run = actions[String(url).slice(5)];
-      return new Response(JSON.stringify(run(JSON.parse(options.body))));
+      const answer = JSON.stringify(run(JSON.parse(options.body)));
+      keep();
+      return new Response(answer);
     } catch (error) {
       return new Response(
         JSON.stringify({ error: error.message, wait: error.wait }),
@@ -558,9 +590,9 @@ const both = app
     () =>
       `<script type="text/plain" id="app-code">${app.match(module)[1]}</script><script type="text/plain" id="panel-code">${code}</script><script>(${boot})()</script></body>`,
   );
-// Abre el caso real de inmediato, como lo verá quien lo compre.
+// Parte en el catálogo, donde está el botón para abrir o continuar el caso.
 function enter() {
-  const steps = ["Catálogo", "Ver expediente"];
+  const steps = ["Catálogo"];
   const timer = setInterval(() => {
     const next = [...document.querySelectorAll("button")].find(
       (b) => b.textContent.trim() === steps[0] && b.checkVisibility(),
@@ -579,6 +611,14 @@ for (const [name, html] of [
           start(app, [own], files).replace(
             "</body>",
             () => `<script>(${enter})()</script></body>`,
+          ),
+        ],
+        // Para instalar: BC_HTML=test-results/Black-Cypher-app.html al empaquetar en native/.
+        [
+          "app",
+          start(app, [own], files).replace(
+            "<head>",
+            '<head><meta name="bc-app" content="prueba">',
           ),
         ],
       ]

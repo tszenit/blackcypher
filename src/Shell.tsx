@@ -64,12 +64,16 @@ function useLive() {
 export function Shell() {
   useLive();
   const { page, launch, id } = useNav();
-  const { c, r: record, go } = useCase();
+  const { c, r: record, go, patch } = useCase();
   const r = c?.id === id ? record : undefined;
   const sections = c?.id === id && r ? sectionsOf(c) : [];
+  const playing = sections.some((x) => pageOf(x) === page);
+  // Al continuar, el caso se abre en la última sección que se estaba mirando.
+  useEffect(() => {
+    if (playing && r && r.page !== page) patch({ page });
+  }, [playing, page]);
   if (c?.dossier && r && c.id === id)
     if (page === "Respaldo PDF" || page === "Expediente") return <Dossier />;
-  const playing = sections.some((x) => pageOf(x) === page);
   const back = "Mis Casos";
   function item([t, Icon, title, short]: Item, mobile = false) {
     const selected = page === t;

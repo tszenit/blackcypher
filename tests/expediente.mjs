@@ -294,7 +294,7 @@ try {
       await page.getByLabel(/Tengo 14 años/).check();
       await button(page, "Crear mi cuenta").click();
       await button(page, "Catálogo").first().click();
-      await button(page, "Ver expediente").click();
+      await button(page, "Ver los papeles").click();
 
       // Papeles del sobre antes de abrir el caso
       await page
@@ -337,8 +337,13 @@ try {
         await page.emulateMedia({ media: null });
       }
       await button(page, "Cerrar").click();
-      await button(page, "Abrir el caso").click();
+      // La cinemática parte sola con el título y se detiene; con movimiento reducido
+      // espera a que la persona avance.
+      if (phone) await page.emulateMedia({ reducedMotion: "no-preference" });
+      await button(page, "Abrir caso").click();
+      if (phone) await page.locator(".opening").waitFor();
       await page.getByText("La biblioteca cierra.").waitFor();
+      if (phone) await button(page, "Pausar").click();
       await shot("comic");
       // Volver atrás no saca del caso: primero pregunta
       const ask = page.getByRole("heading", {
@@ -368,6 +373,17 @@ try {
       await page.waitForFunction(
         () => document.querySelector("audio").currentTime > 0,
       );
+      // Con avance, la tarjeta ofrece continuar y abre donde quedó
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      if (phone) await page.goBack();
+      await page.goBack();
+      await page.getByText("Cerrar el caso", { exact: true }).click();
+      await button(page, "Catálogo").first().click();
+      await page.getByText(/en curso, 1 de \d+ piezas leídas/).waitFor();
+      await button(page, "Continuar caso").click();
+      await page
+        .getByRole("heading", { name: "Llamada de la mañana", level: 1 })
+        .waitFor();
       await file("Registro de puertas");
       await page.getByRole("searchbox").fill("20:31");
       assert.equal(await page.locator("tbody tr").count(), 1);
@@ -490,8 +506,7 @@ try {
       const second = await away.newPage();
       await second.goto(url);
       await button(second, "Catálogo").first().click();
-      await button(second, "Ver expediente").click();
-      await button(second, "Abrir el caso").click();
+      await button(second, "Revisar caso").click();
       await button(
         second,
         phone ? "Implicados" : "Final verdadero 2 / 2",
@@ -506,7 +521,7 @@ try {
       // Al recargar sigue todo abierto; al reiniciar vuelve al comienzo
       await page.reload();
       await button(page, "Catálogo").first().click();
-      await button(page, "Abrir caso").click();
+      await button(page, "Revisar caso").click();
       if (phone) await button(page, "Expediente").click();
       await button(page, "Final verdadero 2 / 2").waitFor();
       await button(page, "Reiniciar").click();
@@ -515,7 +530,8 @@ try {
       await page.goBack();
       await ask.waitFor();
       await button(page, "Cerrar el caso").click();
-      await button(page, "Catálogo").first().waitFor();
+      await button(page, "Catálogo").first().click();
+      await button(page, "Abrir caso").waitFor();
       assert.deepEqual(page.errors, []);
       await page.context().close();
     }),

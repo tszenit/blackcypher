@@ -26,8 +26,7 @@ async function play(size, name) {
   const page = await open(b, size, url);
   await register(page, name, size + "@example.org", password);
   await nav(page, size, "Catálogo");
-  await button(page, "Ver expediente").click();
-  await button(page, "Entrar al caso").click();
+  await button(page, "Abrir caso").click();
   // Plano y palabra de acceso
   await button(page, "Oficina").click();
   await page.getByText("Acceso remoto · FARO").waitFor();
@@ -197,14 +196,14 @@ try {
   await button(phone, "Aceptar").click();
   await phone.getByText("Ya son amigos.").waitFor();
   await nav(desk, "escritorio", "Mis Casos");
-  await button(desk, "Abrir caso").click();
+  await button(desk, "Revisar caso").click();
   await button(desk, "Libreta compartida").click();
   await desk.getByLabel("Compañero de investigación").selectOption(code);
   await desk.getByLabel("Pista para compartir").fill("Revisa el folio.");
   await button(desk, "Compartir pista").click();
   await desk.getByText("Revisa el folio.").last().waitFor();
   await nav(phone, "movil", "Mis Casos");
-  await button(phone, "Abrir caso").click();
+  await button(phone, "Revisar caso").click();
   await button(phone, "Libreta compartida").click();
   await phone
     .getByLabel("Compañero de investigación")

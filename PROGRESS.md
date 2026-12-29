@@ -84,3 +84,12 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Los términos subieron a la versión 2 porque la privacidad ahora declara que el avance se guarda en la cuenta.
 - Mientras falten los archivos, audios y cámaras usan una señal y un dibujo provisorios.
 - Verificado: TypeScript, las cinco suites, el caso completo en 390, 820 y 1440 px, impresión en PDF, el visor sin red ni almacenamiento y la compilación Java de Android. Sin probar en teléfonos reales ni iOS. Los instaladores anteriores no incluyen estos cambios.
+
+## Hito 22 · Acceso al caso y cinemática animada (29-12-2026)
+
+- Un mismo criterio (`stage` en src/nav.ts) nombra el botón en toda la app: «Abrir caso» la primera vez, «Continuar caso» con avance y «Revisar caso» al resolverlo. Un caso reiniciado o con la cinemática sin terminar vuelve a decir «Abrir caso».
+- Continuar abre el documento donde quedó la persona; en un caso con secciones, la última sección. La ficha indica cuántas piezas leyó. El avance viaja con el catálogo, así otro equipo también ofrece continuar. «Ver los papeles» es un botón aparte.
+- «Abrir caso» lleva directo a la cinemática (src/Cinema.tsx): título, cámara que recorre cada viñeta, corte diagonal, capas con profundidad, lluvia, relámpago, balizas y relato palabra por palabra. Avanza sola y se puede pausar, retroceder u omitir. Con movimiento reducido queda quieta y avanza la persona.
+- Cada viñeta acepta en el JSON `shot` (cámara), `layers` (capas PNG o WebP transparentes) y `mood` (clima). Sin ellos usa un acercamiento simple.
+- La edición de prueba (test-results/Black-Cypher-app.html) lleva el caso adentro, funciona sin servidor, imprime y recuerda el avance. Se empaqueta con BC_HTML (native/README.md). Contiene las soluciones: solo para gente de confianza y nunca al repositorio.
+- Verificado: TypeScript, las cinco suites, el caso completo en 390, 820 y 1440 px, el visor aislado, la firma y el contenido del APK 1.2.0 y el paquete de escritorio ejecutado en Linux con avance conservado tras cerrar. Sin probar en teléfonos, tablets ni Windows reales, y sin compilar iOS.

@@ -137,6 +137,12 @@ const block = z.discriminatedUnion("type", [
   }),
 ]);
 const blocks = list(block);
+// Encuadre de una viñeta: centro en porcentaje de la imagen y acercamiento.
+const point = z.tuple([
+  z.number().min(0).max(100),
+  z.number().min(0).max(100),
+  z.number().min(1).max(3),
+]);
 // Expediente continuo: cómic, documentos, informe final y sistemas externos encadenados.
 const dossier = z
   .object({
@@ -146,6 +152,24 @@ const dossier = z
         title: text(100).optional(),
         text: text(600),
         media,
+        shot: z.object({ from: point, to: point }).optional(),
+        layers: z
+          .array(
+            z.object({
+              media,
+              to: z.tuple([
+                z.number().min(-60).max(60),
+                z.number().min(-60).max(60),
+                z.number().min(1).max(1.5),
+              ]),
+            }),
+          )
+          .max(4)
+          .optional(),
+        mood: z
+          .array(z.enum(["lluvia", "ventana", "relampago", "balizas"]))
+          .max(4)
+          .optional(),
       }),
     ).optional(),
     items: list(
