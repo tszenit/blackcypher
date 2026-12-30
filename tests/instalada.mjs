@@ -82,6 +82,11 @@ await button(page, "Abrir caso").waitFor();
 await photo("mis-casos");
 await button(page, "Catálogo").first().click();
 await button(page, "Ver expediente").waitFor();
+// Nada se sale del ancho de la pantalla.
+assert.equal(
+  await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  0,
+);
 await photo("catalogo");
 await button(page, "Ver expediente").click();
 await button(page, "Imprimir todos").waitFor();
@@ -107,6 +112,11 @@ if (!windows) {
   }
   await ask.waitFor();
   await photo("atras");
+  // Otro Atrás seguido cierra la pregunta; el siguiente la vuelve a mostrar.
+  adb("shell", "input", "keyevent", "4");
+  await ask.waitFor({ state: "detached" });
+  adb("shell", "input", "keyevent", "4");
+  await ask.waitFor();
   await button(page, "Seguir investigando").click();
 }
 await sleep(1500);

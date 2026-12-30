@@ -98,7 +98,7 @@ function Upload({
     </>
   );
 }
-// La foto que ven los clientes en el catálogo, con el mismo recorte.
+// La foto que ven los clientes en el catálogo.
 function Photo({
   row,
   ...rest
@@ -119,9 +119,9 @@ function Photo({
       <div className="stack gap-3">
         <h3>Foto del catálogo</h3>
         <small>
-          Es lo primero que se ve del caso. Úsala horizontal, de 1200 × 800 o
-          más grande, con lo importante al centro.{" "}
-          {!slot.url && "Sin foto se muestra el sobre dibujado."}
+          Es lo primero que se ve del caso. Sirve vertical, de 1200 × 1500, u
+          horizontal, de 1200 × 800. Al cambiarla se actualiza sola en las apps
+          conectadas. {!slot.url && "Sin foto se muestra el sobre dibujado."}
         </small>
         <div className="flex gap-3 flex-wrap">
           <Upload

@@ -140,3 +140,12 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - El recorrido público entrega la compra sin cobrar para mostrar el antes y el después.
 - La portada subida en la app Creador o en la vista previa del panel queda en ese equipo: sin servidor no puede llegar a otra app. Con servidor llega sola (tests/expediente.mjs). Mientras tanto se usa «Exportar completo».
 - Pendiente: confirmar con la imprenta las medidas y el sangrado del empaque.
+
+## Hito 27 · El caso a la vista y la app probada en equipos reales (30-12-2026)
+
+- La app de prueba escondía el caso a toda cuenta distinta de la autorizada y decía que faltaba terminarlo. Ahora todas lo ven a la venta y, si no lo pueden abrir, un aviso dice con qué correo se entró. En el servidor siempre fue así.
+- Las tildes de la historia podían salir rotas en los archivos empaquetados: la codificación se declaraba después de los primeros 1024 bytes. Ahora va al inicio.
+- En Android, el segundo Atrás seguido dentro de un caso no hacía nada. Lo encontró la prueba en el equipo real.
+- La foto del caso se ve entera, sea vertical u horizontal. tests/portada.mjs comprueba que, al cambiarla en el panel, la app abierta de un cliente la muestra sola.
+- .github/workflows/apps.yml instala el .exe en Windows y el .apk en Android, crea cuentas, abre el caso, lo cierra, lo retoma e imprime. Además levanta el servidor como en Render y comprueba que los datos sobreviven a un reinicio.
+- Pendiente del dueño: contratar el servidor. Sin él, una foto cambiada en el Creador solo llega a la app armándola de nuevo.

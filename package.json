@@ -11,7 +11,7 @@
     "test:owner": "node tests/owner.mjs",
     "test:dossier": "node tests/expediente.mjs",
     "test:shop": "node tests/tienda.mjs",
-    "verify": "npm run portable && npm run bundle && npm test && npm run test:portable && npm run test:owner && npm run test:shop && npm run test:dossier",
+    "verify": "npm run portable && npm run bundle && npm test && npm run test:portable && npm run test:owner && npm run test:shop && npm run test:dossier && node tests/portada.mjs",
     "portable": "npm run build && node scripts/portable.mjs",
     "test:portable": "node tests/portable.mjs",
     "start": "node server/index.mjs",

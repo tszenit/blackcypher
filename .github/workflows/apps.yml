@@ -85,3 +85,18 @@ jobs:
             path: test-results/instalada,
             retention-days: 3,
           }
+  # El servidor igual que en Render: imagen, disco y reinicio.
+  servidor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -q -t blackcypher .
+      - run: |
+          up() { docker run -d --name bc -p 3180:3180 -v datos:/data blackcypher && for i in $(seq 20); do curl -fs localhost:3180/salud && return; sleep 1; done; docker logs bc; exit 1; }
+          api() { curl -s -c jar -b jar -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:3180' "http://127.0.0.1:3180/api/$1" -d "$2"; }
+          up
+          api register '{"name":"Ana","email":"ana@example.org","password":"clave-de-prueba","terms":true}' | grep -q ana@example.org
+          docker rm -f bc && up
+          api login '{"email":"ana@example.org","password":"clave-de-prueba"}' | grep -q ana@example.org
+          echo "la cuenta sigue tras reiniciar"

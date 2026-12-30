@@ -40,9 +40,6 @@ function Cover({ c }: { c: CaseSchema }) {
     return (
       <div className="dossier portrait" aria-hidden>
         <img src={c.photo} alt="" onError={() => fail(c.photo!)} />
-        <span className="lacre">
-          <BlackCypherLogo size={34} />
-        </span>
       </div>
     );
   return (

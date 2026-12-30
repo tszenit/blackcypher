@@ -35,7 +35,9 @@ public class MainActivity extends BridgeActivity {
                 WebBackForwardList steps = view.copyBackForwardList();
                 int at = steps.getCurrentIndex();
                 if (at > 0 && steps.getItemAtIndex(at - 1).getUrl().equals(view.getUrl())) {
-                    view.goBack();
+                    // goBack() se salta los pasos agregados sin tocar la pantalla: el segundo
+                    // Atrás seguido no haría nada. Pedido desde la página sí cuenta.
+                    view.evaluateJavascript("history.back()", null);
                     return;
                 }
                 setEnabled(false);

@@ -528,29 +528,17 @@ body::after {
 .lacre path:nth-of-type(-n + 3) {
   display: none;
 }
-/* Mide 3:2 y, al costado del texto, crece hasta el alto de la tarjeta. */
+/* La foto se ve entera, sea vertical u horizontal, y al costado llena el alto de la ficha. */
 .dossier.portrait {
   position: relative;
   align-self: stretch;
   min-height: 0;
   padding: 0;
 }
-.dossier.portrait::before {
-  content: "";
-  width: 100%;
-  padding-top: 66.6%;
-}
 .dossier.portrait img {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.dossier.portrait .lacre {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
 }
 .buy {
   display: flex;
@@ -707,6 +695,9 @@ body::after {
   .products .product:not(:only-child) {
     grid-template-rows: auto 1fr;
   }
+  .products .product:has(.portrait) {
+    grid-template: auto / 42% 1fr;
+  }
   .product > .stack {
     display: flex;
     flex-direction: column;
@@ -761,13 +752,15 @@ summary.accent {
 }
 .cover-pick img,
 .cover-empty {
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
+  max-width: 100%;
+  max-height: 380px;
+  margin: auto;
   border-radius: 10px;
 }
 .cover-empty {
   display: grid;
+  width: 100%;
+  aspect-ratio: 3 / 2;
   place-items: center;
   background: #100e0d;
   color: #a39c90;
