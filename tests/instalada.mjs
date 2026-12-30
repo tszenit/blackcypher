@@ -78,7 +78,16 @@ const password = "clave-de-prueba";
 // Si la app se cae, el motivo queda en el registro.
 if (!windows)
   process.on("exit", (code) => {
-    if (code) console.log(adb("logcat", "-d", "-b", "crash").toString());
+    if (!code) return;
+    const say = (title, ...args) =>
+      console.log(title + "\n" + adb("shell", ...args));
+    say("CAÍDAS", "logcat -d -b crash | tail -40");
+    say("CIERRES", "dumpsys activity exit-info " + id + " | head -40");
+    say("AL FRENTE", "dumpsys activity activities | grep -m3 Resumed");
+    say(
+      "SISTEMA",
+      "logcat -d | grep -E 'Killing|ANR in|lowmemory|renderer|WebView|Displayed' | tail -30",
+    );
   });
 if (!windows) adb("install", "-r", file);
 await launch();
