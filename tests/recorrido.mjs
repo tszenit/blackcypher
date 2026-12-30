@@ -750,7 +750,14 @@ const installed = (html) =>
   html.replace("<head>", '<head><meta name="bc-app" content="prueba">');
 const module = /<script type="module">([\s\S]*?)<\/script>/;
 const app = readFileSync("dist/Black-Cypher.html", "utf8"),
-  code = inline("dist/panel/panel.html").match(module)[1];
+  live = "Al cambiarla se actualiza sola en las apps conectadas.",
+  panel = inline("dist/panel/panel.html").match(module)[1],
+  // Sin servidor la foto no sale de este equipo, y el panel lo dice.
+  code = panel.replace(
+    live,
+    "Aquí queda guardada solo en este equipo: llegará sola a la app cuando el servidor esté activo. Mientras tanto, usa «Exportar completo».",
+  );
+assert.ok(panel.includes(live), "cambió el aviso de la foto en Admin.tsx");
 const both = app
   .replace(module, "")
   .replace(
