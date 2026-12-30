@@ -171,39 +171,40 @@ function simulate(
       shipping: 3500,
       banner: "",
     },
-    promos: samples.every((c) => !c.price)
-      ? []
-      : [
-          {
-            id: 1,
-            name: "Año Nuevo",
-            type: "percent",
-            value: 20,
-            kind: "all",
-            cases: [],
-            coupon: "",
-            theme: "anio-nuevo",
-            banner:
-              "Parte el año con un caso pendiente. Elige el tuyo, junta a tu gente y descubran quién miente.",
-            starts: now - 86400000,
-            ends: now + 864000000,
-            active: true,
-          },
-          {
-            id: 2,
-            name: "San Valentín",
-            type: "percent",
-            value: 15,
-            kind: "kit",
-            cases: [],
-            coupon: "",
-            theme: "san-valentin",
-            banner: "Un caso para resolver de a dos",
-            starts: now - 3600000,
-            ends: now + 45 * 86400000,
-            active: true,
-          },
-        ],
+    promos:
+      native || preview
+        ? []
+        : [
+            {
+              id: 1,
+              name: "Año Nuevo",
+              type: "percent",
+              value: 20,
+              kind: "all",
+              cases: [],
+              coupon: "",
+              theme: "anio-nuevo",
+              banner:
+                "Parte el año con un caso pendiente. Elige el tuyo, junta a tu gente y descubran quién miente.",
+              starts: now - 86400000,
+              ends: now + 864000000,
+              active: true,
+            },
+            {
+              id: 2,
+              name: "San Valentín",
+              type: "percent",
+              value: 15,
+              kind: "kit",
+              cases: [],
+              coupon: "",
+              theme: "san-valentin",
+              banner: "Un caso para resolver de a dos",
+              starts: now - 3600000,
+              ends: now + 45 * 86400000,
+              active: true,
+            },
+          ],
   };
   // Donde el visor permite guardar, el avance sobrevive al cierre.
   let kept = { accounts: {}, current: "" };
@@ -294,6 +295,9 @@ function simulate(
       delivery = kit ? store.settings.shipping : 0;
     return { ...q, delivery, total: q.total + delivery };
   };
+  // La app instalada de prueba no vende: dice con qué cuenta se entró y cuál hace falta.
+  const closed = () =>
+    `Entraste con ${me().email}. Esta app de prueba todavía no vende: el caso se abre solo con la cuenta autorizada.`;
   let friends = native
     ? []
     : [
@@ -345,13 +349,17 @@ function simulate(
     },
     catalog: () =>
       rows
-        .filter((r) => r.published && (!only || only === me().email))
+        .filter((r) => r.published)
         .map(({ data: c }) => ({
           ...forPlayer(c),
           photo: files[c.id]?.portada?.url,
           progress: me().progress[c.id],
           hasCode: !!c.solution,
-          available: !(c.price || c.kitPrice) || me().owned.includes(c.id),
+          available:
+            preview ||
+            me().email === only ||
+            !(c.price || c.kitPrice) ||
+            me().owned.includes(c.id),
           waiting: !!me().boxes?.includes(c.id),
           offers: {
             digital: priceOf(
@@ -377,7 +385,10 @@ function simulate(
       ]),
       promo: top() ? { ...top(), some: top().cases.length > 0 } : null,
       theme: top()?.theme ?? "",
-      banner: top()?.banner || store.settings.banner,
+      banner:
+        (native && me() && !preview && me().email !== only && closed()) ||
+        top()?.banner ||
+        store.settings.banner,
       google: false,
       mail: false,
       webpay: "integration",
@@ -398,10 +409,12 @@ function simulate(
       me().owned.push(b.id);
       return true;
     },
-    quote,
+    quote(b) {
+      if (native && !preview) fail(closed());
+      return quote(b);
+    },
     // El recorrido no cobra: entrega de inmediato para poder ver el antes y el después.
     buy(b) {
-      if (native) fail("La tienda necesita la versión conectada.");
       (b.kind === "kit" ? (me().boxes ??= []) : me().owned).push(b.id);
       return { done: true };
     },
@@ -726,11 +739,12 @@ const text = (x) => JSON.stringify(x).replaceAll("<", "\\u003c");
 // Las reglas del servidor se copian tal cual para que el recorrido responda igual.
 const rules = `(()=>{${readFileSync("server/dossier.mjs", "utf8").replaceAll("export ", "")};return{visible,lock,check,hint,places}})()`;
 mkdirSync("test-results", { recursive: true });
+// El charset va primero: el navegador solo lo busca en los primeros 1024 bytes.
 const start = (html, cases, files, preview = false, extend = "", only = "") =>
   html.replace(
     "<head>",
     () =>
-      `<head><meta name="bc-service" content="online"><script>(${simulate})(${text(cases)},${text(files)},${priceOf},${inForce},${rules},${alias},${text(only)},${preview}${extend})</script>`,
+      `<head><meta charset="utf-8"><meta name="bc-service" content="online"><script>(${simulate})(${text(cases)},${text(files)},${priceOf},${inForce},${rules},${alias},${text(only)},${preview}${extend})</script>`,
   );
 const installed = (html) =>
   html.replace("<head>", '<head><meta name="bc-app" content="prueba">');
@@ -767,14 +781,23 @@ for (const [name, html] of [
             () => `<script>(${enter})()</script></body>`,
           ),
         ],
-        // Con BC_SOLO=correo solo esa cuenta ve el caso.
-        // Para instalar: BC_HTML=test-results/Black-Cypher-app.html al empaquetar en native/.
-        [
-          "app",
-          installed(start(app, [own], files, false, "", process.env.BC_SOLO)),
-        ],
       ]
     : []),
+  // Con BC_SOLO=correo esa cuenta tiene el caso; las demás lo ven a la venta.
+  // Para instalar: BC_HTML=test-results/Black-Cypher-app.html al empaquetar en native/.
+  [
+    "app",
+    installed(
+      start(
+        app,
+        [own.id ? own : demo[2]],
+        files,
+        false,
+        "",
+        process.env.BC_SOLO,
+      ),
+    ),
+  ],
   ["recorrido", start(app, demo, {})],
   ["panel", start(both, mine, files, true, "," + manage)],
   // App Creador del dueño: mismo panel, instalado, con los archivos guardados en el equipo.

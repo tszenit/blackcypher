@@ -1,0 +1,87 @@
+# Instala la app en un Windows y un Android reales y la recorre con un caso de muestra.
+name: Apps
+on:
+  workflow_dispatch:
+  push:
+    paths: [native/**, src/**, tests/instalada.mjs, .github/workflows/apps.yml]
+permissions:
+  contents: read
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  empaque:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          {
+            node-version: 24,
+            cache: npm,
+            cache-dependency-path: "**/package-lock.json",
+          }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci && npm ci --prefix native
+      - run: npm run portable && npm run bundle && BC_SOLO=vip@example.org node tests/recorrido.mjs
+      - working-directory: native
+        env: { BC_HTML: ../test-results/Black-Cypher-app.html }
+        run: |
+          node prepare.mjs && npx cap sync android
+          (cd android && ./gradlew -q :app:assembleDebug) &
+          npx electron-builder --win portable --x64 --publish never
+          wait $!
+          mkdir ../apps
+          cp ../release/windows/*.exe ../apps/muestra.exe
+          cp android/app/build/outputs/apk/debug/app-debug.apk ../apps/muestra.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apps, path: apps, retention-days: 3 }
+  windows:
+    needs: empaque
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { name: apps, path: apps }
+      - run: npm ci
+      - run: node tests/instalada.mjs apps/muestra.exe
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          {
+            name: capturas-windows,
+            path: test-results/instalada,
+            retention-days: 3,
+          }
+  android:
+    needs: empaque
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { name: apps, path: apps }
+      - run: npm ci
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: node tests/instalada.mjs apps/muestra.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          {
+            name: capturas-android,
+            path: test-results/instalada,
+            retention-days: 3,
+          }

@@ -1,0 +1,154 @@
+// Recorre la app ya instalada en un Windows o un Android de verdad (.github/workflows/apps.yml).
+// Uso: node tests/instalada.mjs programa.exe | node tests/instalada.mjs app.apk
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+import { _android, chromium } from "playwright";
+import { button, register } from "./util.mjs";
+
+const file = process.argv[2],
+  windows = file.endsWith(".exe"),
+  id = "cl.blackcypher.app",
+  out = "test-results/instalada";
+mkdirSync(out, { recursive: true });
+const adb = (...args) => execFileSync("adb", args, { maxBuffer: 1e8 });
+let page, close;
+async function launch() {
+  if (windows) {
+    const child = spawn(file, ["--remote-debugging-port=9333"], {
+      stdio: "ignore",
+    });
+    let browser;
+    for (let i = 0; !browser; i++) {
+      await sleep(1000);
+      browser = await chromium
+        .connectOverCDP("http://127.0.0.1:9333")
+        .catch((e) => {
+          if (i > 60) throw e;
+        });
+    }
+    page =
+      browser.contexts()[0].pages()[0] ??
+      (await browser.contexts()[0].waitForEvent("page"));
+    close = async () => {
+      // Como la X de la ventana: el programa termina solo y guarda.
+      await page.close();
+      await new Promise((ok) =>
+        child.exitCode === null ? child.once("exit", ok) : ok(),
+      );
+    };
+  } else {
+    const [device] = await _android.devices();
+    device.setDefaultTimeout(60000);
+    adb("shell", "am", "start", "-n", id + "/.MainActivity");
+    page = await (await device.webView({ pkg: id })).page();
+    close = async () => {
+      adb("shell", "input", "keyevent", "3");
+      await sleep(1500);
+      adb("shell", "am", "force-stop", id);
+      await device.close();
+      await sleep(1500);
+    };
+  }
+  page.setDefaultTimeout(30000);
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(e.message));
+}
+// La pantalla del equipo completa, no solo la página.
+let n = 0;
+async function photo(name) {
+  await sleep(900);
+  const path = `${out}/${windows ? "windows" : "android"}-${++n}-${name}.png`;
+  if (windows)
+    execFileSync("powershell", [
+      "-NoProfile",
+      "-Command",
+      `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[System.Windows.Forms.SystemInformation]::VirtualScreen; $b=New-Object System.Drawing.Bitmap $s.Width,$s.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Location,[System.Drawing.Point]::Empty,$s.Size); $b.Save("${path}")`,
+    ]);
+  else {
+    adb("shell", "screencap", "-p", "/sdcard/s.png");
+    adb("pull", "/sdcard/s.png", path);
+  }
+  console.log("ok ·", name);
+}
+const password = "clave-de-prueba";
+if (!windows) adb("install", "-r", file);
+await launch();
+await button(page, "Crear mi cuenta").waitFor();
+await photo("inicio");
+await register(page, "Vip", " Vip@Example.org", password);
+await button(page, "Abrir caso").waitFor();
+await photo("mis-casos");
+await button(page, "Catálogo").first().click();
+await button(page, "Ver expediente").waitFor();
+await photo("catalogo");
+await button(page, "Ver expediente").click();
+await button(page, "Imprimir todos").waitFor();
+await photo("expediente");
+await button(page, "Abrir caso").click();
+await page.locator(".opening").waitFor();
+await photo("comic");
+await button(page, "Empezar a investigar").click();
+await page
+  .locator(".files")
+  .getByRole("button", { name: /^Registro de puertas/ })
+  .click();
+await page
+  .getByRole("heading", { name: "Registro de puertas", level: 1 })
+  .waitFor();
+await photo("documento");
+if (!windows) {
+  // El botón Atrás del teléfono pregunta antes de salir del caso.
+  const ask = page.getByRole("heading", { name: /¿Estás seguro/ });
+  for (let i = 0; i < 3 && !(await ask.count()); i++) {
+    adb("shell", "input", "keyevent", "4");
+    await sleep(900);
+  }
+  await ask.waitFor();
+  await photo("atras");
+  await button(page, "Seguir investigando").click();
+}
+await sleep(1500);
+assert.deepEqual(page.errors, []);
+await close();
+
+// Al volver a abrirla siguen la cuenta y el avance.
+await launch();
+await button(page, "Continuar caso").waitFor();
+await photo("reabierta");
+
+// Otra cuenta ve el caso a la venta y sabe por qué no lo puede abrir.
+await button(page, windows ? "Mi Cuenta" : "Perfil")
+  .first()
+  .click();
+await button(page, "Cerrar sesión").click();
+const other = page.getByRole("button", { name: /^(Crear cuenta|Regístrate)/ });
+if (!(await button(page, "Crear mi cuenta").count()))
+  await other.first().click();
+await register(page, "Otra", "otra@example.org", password);
+await button(page, "Catálogo").first().click();
+await page
+  .getByText(/Entraste con otra@example.org.*todavía no vende/)
+  .waitFor();
+assert.equal(await button(page, "Abrir caso").count(), 0);
+await photo("otra-cuenta");
+assert.deepEqual(page.errors, []);
+
+// Al final, el cuadro de impresión del sistema, que detiene la página.
+await button(page, windows ? "Mi Cuenta" : "Perfil")
+  .first()
+  .click();
+await button(page, "Cerrar sesión").click();
+if (!(await button(page, "Entrar a Black Cypher").count()))
+  await button(page, "Iniciar sesión").first().click();
+await page.getByLabel("Correo electrónico").fill("vip@example.org");
+await page.getByLabel("Contraseña", { exact: true }).fill(password);
+await button(page, "Entrar a Black Cypher").click();
+await button(page, "Ver expediente").click();
+void button(page, "Imprimir todos")
+  .click()
+  .catch(() => {});
+await sleep(6000);
+await photo("imprimir");
+process.exit(0);
