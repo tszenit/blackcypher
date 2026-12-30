@@ -50,31 +50,39 @@ const gone = async (e) => {
   say("CAYÓ", mode, e.message.split("\n")[0]);
   process.exit(1);
 };
-try {
-  if (mode === "quieto") {
-    await register(page, "Vip", "vip@example.org", "clave-de-prueba");
-    await button(page, "Catálogo").first().click();
-    for (;;) {
-      await sleep(10000);
-      say("quieto", await page.evaluate(() => document.hidden));
-    }
+const size = () =>
+  page.evaluate(() =>
+    JSON.stringify({
+      alto: innerHeight,
+      visible: Math.round(visualViewport.height),
+      foco: document.activeElement?.name,
+    }),
+  );
+await page.addStyleTag({ content: ".sky:before{display:none!important}" });
+say(
+  "versión",
+  await page.evaluate(() => navigator.userAgent.match(/Chrome.\d+/)[0]),
+);
+say("sin teclado", await size());
+for (let i = 0; i < 4; i++) {
+  for (const name of [
+    "Nombre de usuario",
+    "Correo electrónico",
+    "Contraseña",
+  ]) {
+    const box = await page.getByLabel(name, { exact: true }).boundingBox();
+    if (!box) continue;
+    await page.getByLabel(name, { exact: true }).click();
+    await sleep(2500);
+    say(name, await size());
   }
-  for (let i = 1; ; i++) {
-    await register(page, "Vecino" + i, `v${i}@example.org`, "clave-de-prueba");
-    say(i, "cuenta");
-    await button(page, "Perfil").first().click();
-    await button(page, "Cerrar sesión").waitFor();
-    say(i, "perfil");
-    await sleep(1500);
-    await button(page, "Cerrar sesión").click();
-    say(i, "salió");
-    await sleep(1500);
-    if (!(await button(page, "Crear mi cuenta").count()))
-      await page
-        .getByRole("button", { name: /^(Crear cuenta|Regístrate)/ })
-        .first()
-        .click();
-  }
-} catch (e) {
-  await gone(e);
+  const w = adb(
+    "shell",
+    "dumpsys window | grep -E 'type=ime|mImeShowing|InputMethod.*frame=|ime,' | head -6 || true",
+  );
+  if (!i) say("sistema", w.replace(/\s+/g, " ").slice(0, 700));
+  adb("shell", "input keyevent 4");
+  await sleep(2000);
+  say("cerrado", await size());
 }
+process.exit(0);

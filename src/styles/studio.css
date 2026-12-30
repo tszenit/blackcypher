@@ -19,6 +19,10 @@
   min-height: 100dvh;
   position: relative;
 }
+/* En el celular el fondo va sin velo: esa capa congelaba Android 14 al dibujar el ingreso. */
+.sky:before {
+  display: none;
+}
 .sky:before,
 .case-art:before {
   content: "";
@@ -35,7 +39,7 @@
   position: absolute;
   inset: 0 0 auto;
   height: 330px;
-  opacity: 0.42;
+  opacity: 0.3;
   -webkit-mask-image: linear-gradient(black, transparent);
   mask-image: linear-gradient(black, transparent);
 }
@@ -77,6 +81,9 @@
     mask-image: none;
     background-size: max(100%, 101dvh, 840px) auto;
     background-position: right top;
+  }
+  .sky:before {
+    display: block;
   }
   .skyCaption {
     display: block;

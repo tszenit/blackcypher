@@ -8,17 +8,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modo: [foto, opaco, velo, liso]
-        vez: [1, 2, 3]
+        modo: [teclado]
+        vez: [1, 2]
         gpu: [swiftshader_indirect]
-        api: [34]
-        include:
-          - { modo: salir, vez: 1, gpu: swangle_indirect, api: 34 }
-          - { modo: salir, vez: 2, gpu: swangle_indirect, api: 34 }
-          - { modo: salir, vez: 1, gpu: swiftshader_indirect, api: 35 }
-          - { modo: salir, vez: 2, gpu: swiftshader_indirect, api: 35 }
-          - { modo: salir, vez: 1, gpu: swiftshader_indirect, api: 31 }
-          - { modo: salir, vez: 2, gpu: swiftshader_indirect, api: 31 }
+        api: [33, 34, 35]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
