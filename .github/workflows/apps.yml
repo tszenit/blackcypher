@@ -76,6 +76,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 3
+          ram-size: 4096M
+          disable-animations: true
           script: node tests/instalada.mjs apps/muestra.apk
       - if: always()
         uses: actions/upload-artifact@v4
@@ -93,8 +96,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -q -t blackcypher .
       - run: |
-          up() { docker run -d --name bc -p 3180:3180 -v datos:/data blackcypher && for i in $(seq 20); do curl -fs localhost:3180/salud && return; sleep 1; done; docker logs bc; exit 1; }
-          api() { curl -s -c jar -b jar -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:3180' "http://127.0.0.1:3180/api/$1" -d "$2"; }
+          up() { docker run -d --name bc -e RENDER_EXTERNAL_URL=https://bc.example.org -p 3180:3180 -v datos:/data blackcypher && for i in $(seq 20); do curl -fs localhost:3180/salud && return; sleep 1; done; docker logs bc; exit 1; }
+          api() { curl -s -c jar -b jar -H 'Content-Type: application/json' -H 'Origin: https://bc.example.org' -H 'Host: bc.example.org' "http://127.0.0.1:3180/api/$1" -d "$2"; }
           up
           api register '{"name":"Ana","email":"ana@example.org","password":"clave-de-prueba","terms":true}' | grep -q ana@example.org
           docker rm -f bc && up

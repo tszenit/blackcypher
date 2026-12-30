@@ -73,6 +73,11 @@ async function photo(name) {
   console.log("ok ·", name);
 }
 const password = "clave-de-prueba";
+// Si la app se cae, el motivo queda en el registro.
+if (!windows)
+  process.on("exit", (code) => {
+    if (code) console.log(adb("logcat", "-d", "-b", "crash").toString());
+  });
 if (!windows) adb("install", "-r", file);
 await launch();
 await button(page, "Crear mi cuenta").waitFor();
@@ -161,4 +166,13 @@ void button(page, "Imprimir todos")
   .catch(() => {});
 await sleep(6000);
 await photo("imprimir");
+const shown = windows
+  ? execFileSync("powershell", [
+      "-NoProfile",
+      "-Command",
+      `Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; $w=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Window); [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants,$w) | % { $_.Current.Name }`,
+    ]).toString()
+  : adb("shell", "dumpsys", "activity", "top").toString();
+assert.match(shown, windows ? /print|imprimir/i : /printspooler/);
+console.log("ok · cuadro de impresión abierto");
 process.exit(0);
