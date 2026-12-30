@@ -98,12 +98,20 @@ if (!windows)
   });
 // Un teléfono virtual colgado no debe esperar al límite de GitHub.
 setTimeout(() => {
-  console.log("SIN TERMINAR en 8 minutos");
+  console.log("SIN TERMINAR en 10 minutos");
   process.exit(1);
-}, 480000).unref();
+}, 600000).unref();
 if (!windows) {
   adb("root");
   adb("wait-for-device");
+  // Recién encendido, el teléfono virtual aún reinicia servicios y puede cerrar cualquier app.
+  for (let i = 0; i < 24; i++) {
+    const load = Number(
+      adb("shell", "cat /proc/loadavg").toString().split(" ")[0],
+    );
+    if (i > 5 && load < 3) break;
+    await sleep(5000);
+  }
   adb("install", "-r", file);
   // Al abrir, la vista web de Android consulta fuentes a Google Play Services y, si ese servicio
   // muere en ese momento, el sistema cierra la app. No depende de nosotros. Pasada la apertura
@@ -202,7 +210,7 @@ assert.equal(await button(page, "Abrir caso").count(), 0);
 await photo("otra-cuenta");
 assert.deepEqual(page.errors, []);
 
-// Salir y entrar varias veces: el fondo del ingreso, muy grande, llegó a tumbar el teléfono.
+// Salir y entrar varias veces: el velo del fondo del ingreso llegó a tumbar el teléfono virtual.
 for (let i = 0; i < 10; i++) {
   await button(page, windows ? "Mi Cuenta" : "Perfil")
     .first()

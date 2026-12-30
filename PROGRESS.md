@@ -151,7 +151,9 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - En Android, el segundo Atrás seguido dentro de un caso no hacía nada. Lo encontró la prueba en el equipo real.
 - La foto del caso se ve entera, sea vertical u horizontal. tests/portada.mjs comprueba que, al cambiarla en el panel, la app abierta de un cliente la muestra sola.
 - Android puede cerrar la app si Google Play Services se reinicia justo mientras ella abre: la vista web del sistema le consulta fuentes y no se puede evitar. Se quitó el enganche propio (EmojiCompat). La prueba comprueba que ya abierta resiste y que un cierre brusco no pierde el avance.
-- Cerrar sesión tumbaba el teléfono virtual de Android. La causa era el fondo del ingreso: un PNG de 2,4 MB con cuatro fotos, ampliado al doble. Sin él, 3 de 3 teléfonos aguantaron más de 30 salidas; con él, ninguno. Ahora cada foto es un WebP propio (public/torre.webp y otras) y la app pesa 2,9 MB menos. No vuelvas a juntar imágenes en una sola.
+- Cerrar sesión tumbaba el teléfono virtual con Android 14 y gráficos SwiftShader. Lo causaba el velo degradado `.sky:before` sobre el fondo del ingreso; en Android 15 o con otro modo gráfico la app sin cambios no falla, así que es un defecto del simulador. En celular el fondo va sin velo.
+- Las cuatro fotos de fondo venían en un PNG de 2,4 MB; ahora cada una es un WebP propio y la app pesa casi 3 MB menos.
+- En un Android 14 virtual recién encendido la app abrió a veces con altura cero. No se repitió en unas 220 aperturas seguidas (Android 13, 14 y 15); la prueba espera a que el teléfono termine de encender. En esas aperturas hubo 4 cortes sueltos sin causa registrada.
 - En Windows, imprimir arma un PDF y lo abre en el visor del equipo: tiene vista previa y sirve sin impresora.
 - .github/workflows/apps.yml instala el .exe en Windows y el .apk en Android, crea cuentas, abre el caso, lo cierra, lo retoma e imprime. Además levanta el servidor como en Render y comprueba que los datos sobreviven a un reinicio.
 - Pendiente del dueño: contratar el servidor. Sin él, una foto cambiada en el Creador solo llega a la app armándola de nuevo.
