@@ -43,7 +43,7 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
-        <!-- Pedía emojis a Google Play Services: si ese servicio se reiniciaba, Android cerraba la app. -->
+        <!-- La app no usa estos emojis: al pedirlos a Google Play Services quedaba atada a ese servicio. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

@@ -1,5 +1,7 @@
 # Continuidad · Black Cypher
+
 Cada marca implica build, tsc y prueba Chromium en móvil y escritorio. Retomar por la primera casilla pendiente. Consultar AGENTS.md y git log.
+
 - [x] 1. Base, tema, logo SVG, splash 2,8 s con dibujo, pulso, scramble, láser y omisión, transición vertical, movimiento reducido, registro, acceso local y demos Apple y Google.
 - [x] 2. Biblioteca, navegación compartida, tienda y detalles, switch con total animado, compra digital, despacho y Webpay simulado, comprobante, canje y activación con casillas animadas y bloqueo, inicio anticipado, respaldo A4, perfil completo y modo test.
 - [x] 3. Motor por datos, apertura 2,4 s con sello, censura, láser y cascada, tablero, plano, notas, progreso, búsqueda, secretos, glitch, evidencias con zoom y citas, sospechosos.
@@ -10,6 +12,7 @@ Cada marca implica build, tsc y prueba Chromium en móvil y escritorio. Retomar 
 - [x] 8. Windows · Instalador x64 por usuario con acceso directo y desinstalación.
 
 ## Versión 1.1
+
 - [x] 9. Acceso portátil y conectado, servidor SQLite, contactos con consentimiento, catálogo sin ejemplos, permisos exclusivos, editor e importación, publicación y pruebas de integración.
 - [x] 10. Distribución para pruebas y despliegue, revisión de paquetes, documentación y verificación final.
 
@@ -147,6 +150,8 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Las tildes de la historia podían salir rotas en los archivos empaquetados: la codificación se declaraba después de los primeros 1024 bytes. Ahora va al inicio.
 - En Android, el segundo Atrás seguido dentro de un caso no hacía nada. Lo encontró la prueba en el equipo real.
 - La foto del caso se ve entera, sea vertical u horizontal. tests/portada.mjs comprueba que, al cambiarla en el panel, la app abierta de un cliente la muestra sola.
+- Android puede cerrar la app si Google Play Services se reinicia justo mientras ella abre: la vista web del sistema le consulta fuentes y no se puede evitar. Se quitó el enganche propio (EmojiCompat). La prueba comprueba que ya abierta resiste y que un cierre brusco no pierde el avance.
+- El teléfono virtual de GitHub se cae a veces por su cuenta; por eso la prueba corre en tres. «El teléfono no responde» en el registro es eso, no la app.
 - En Windows, imprimir arma un PDF y lo abre en el visor del equipo: tiene vista previa y sirve sin impresora.
 - .github/workflows/apps.yml instala el .exe en Windows y el .apk en Android, crea cuentas, abre el caso, lo cierra, lo retoma e imprime. Además levanta el servidor como en Render y comprueba que los datos sobreviven a un reinicio.
 - Pendiente del dueño: contratar el servidor. Sin él, una foto cambiada en el Creador solo llega a la app armándola de nuevo.

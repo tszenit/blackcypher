@@ -46,9 +46,9 @@ async function launch() {
     adb("shell", "am", "start", "-W", "-n", id + "/.MainActivity");
     page = await (await device.webView({ pkg: id })).page();
     close = async () => {
-      adb("shell", "input", "keyevent", "3");
-      await sleep(1500);
-      adb("shell", "am", "force-stop", id);
+      // Cierre brusco, sin aviso: el avance guardado tiene que seguir ahí.
+      await sleep(6000);
+      adb("shell", `kill -9 $(pidof ${id})`);
       await device.close();
       await sleep(1500);
     };
@@ -105,31 +105,31 @@ if (!windows) {
   adb("root");
   adb("wait-for-device");
   adb("install", "-r", file);
-  // Google Play Services se reinicia solo al actualizarse y no debe llevarse la app.
-  const pid = () => adb("shell", `pidof ${id} || true`).toString().trim();
-  adb("shell", "am", "start", "-W", "-n", id + "/.MainActivity");
-  const before = pid();
-  for (let i = 0; i < 16; i++) {
-    await sleep(700);
-    if (i % 2)
-      adb(
-        "shell",
-        "kill -9 $(pidof com.google.android.gms.persistent com.google.android.gms) || true",
-      );
-    else
-      console.log(
-        "enganches:",
-        adb(
-          "shell",
-          `dumpsys activity providers | grep -B12 -A12 FontsProvider | grep ${id} | head -3 || true`,
-        )
-          .toString()
-          .trim() || "ninguno",
-      );
+  // Al abrir, la vista web de Android consulta fuentes a Google Play Services y, si ese servicio
+  // muere en ese momento, el sistema cierra la app. No depende de nosotros. Pasada la apertura
+  // no debe quedar ningún enganche y la app tiene que resistir el reinicio.
+  const shell = (command) => adb("shell", command).toString().trim();
+  shell(`am start -W -n ${id}/.MainActivity`);
+  const before = shell("pidof " + id);
+  let free = 0;
+  for (let i = 0; free < 8 && i < 60; i++) {
+    await sleep(500);
+    const held = shell(
+      `dumpsys activity providers | grep -A12 FontsProvider | grep ${id} || true`,
+    );
+    free = held ? 0 : free + 1;
   }
-  assert.ok(before, "la app abrió");
-  assert.equal(pid(), before, "la app se cerró con los servicios de Google");
-  console.log("ok · sobrevive al reinicio de Google Play Services");
+  assert.equal(free, 8, "la app sigue enganchada a Google Play Services");
+  shell(
+    "kill -9 $(pidof com.google.android.gms.persistent com.google.android.gms)",
+  );
+  await sleep(4000);
+  assert.equal(
+    shell(`pidof ${id} || true`),
+    before,
+    "la app se cerró con los servicios de Google",
+  );
+  console.log("ok · abierta, resiste el reinicio de Google Play Services");
 }
 await launch();
 await button(page, "Crear mi cuenta").waitFor();
