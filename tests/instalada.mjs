@@ -43,7 +43,7 @@ async function launch() {
   } else {
     const [device] = await _android.devices();
     device.setDefaultTimeout(60000);
-    adb("shell", "am", "start", "-n", id + "/.MainActivity");
+    adb("shell", "am", "start", "-W", "-n", id + "/.MainActivity");
     page = await (await device.webView({ pkg: id })).page();
     close = async () => {
       adb("shell", "input", "keyevent", "3");
@@ -75,20 +75,32 @@ async function photo(name) {
   console.log("ok ·", name);
 }
 const password = "clave-de-prueba";
-// Si la app se cae, el motivo queda en el registro.
+// Al salir, Android dice si cerró la app y por qué.
 if (!windows)
-  process.on("exit", (code) => {
-    if (!code) return;
-    const say = (title, ...args) =>
-      console.log(title + "\n" + adb("shell", ...args));
+  process.on("exit", () => {
+    const say = (title, command) => {
+      try {
+        console.log(title + "\n" + adb("shell", command));
+      } catch (e) {
+        console.log(title + "\nel teléfono no responde: " + e.message);
+      }
+    };
     say("CAÍDAS", "logcat -d -b crash | tail -40");
-    say("CIERRES", "dumpsys activity exit-info " + id + " | head -40");
+    say("CIERRES", "dumpsys activity exit-info " + id + " | head -60");
     say("AL FRENTE", "dumpsys activity activities | grep -m3 Resumed");
+    say("MEMORIA", "head -3 /proc/meminfo; uptime");
     say(
       "SISTEMA",
-      "logcat -d | grep -E 'Killing|ANR in|lowmemory|renderer|WebView|Displayed' | tail -30",
+      "logcat -d | grep -E 'Killing|ANR in|lowmemory|Force stopping|has died|" +
+        id +
+        "' | tail -50",
     );
   });
+// Un teléfono virtual colgado no debe esperar al límite de GitHub.
+setTimeout(() => {
+  console.log("SIN TERMINAR en 8 minutos");
+  process.exit(1);
+}, 480000).unref();
 if (!windows) adb("install", "-r", file);
 await launch();
 await button(page, "Crear mi cuenta").waitFor();

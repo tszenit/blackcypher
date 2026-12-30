@@ -62,6 +62,9 @@ jobs:
     needs: empaque
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { equipo: [1, 2, 3] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,15 +79,13 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          cores: 3
-          ram-size: 4096M
           disable-animations: true
           script: node tests/instalada.mjs apps/muestra.apk
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           {
-            name: capturas-android,
+            name: "capturas-android-${{ matrix.equipo }}",
             path: test-results/instalada,
             retention-days: 3,
           }
