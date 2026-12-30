@@ -147,5 +147,6 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Las tildes de la historia podían salir rotas en los archivos empaquetados: la codificación se declaraba después de los primeros 1024 bytes. Ahora va al inicio.
 - En Android, el segundo Atrás seguido dentro de un caso no hacía nada. Lo encontró la prueba en el equipo real.
 - La foto del caso se ve entera, sea vertical u horizontal. tests/portada.mjs comprueba que, al cambiarla en el panel, la app abierta de un cliente la muestra sola.
+- En Windows, imprimir arma un PDF y lo abre en el visor del equipo: tiene vista previa y sirve sin impresora.
 - .github/workflows/apps.yml instala el .exe en Windows y el .apk en Android, crea cuentas, abre el caso, lo cierra, lo retoma e imprime. Además levanta el servidor como en Render y comprueba que los datos sobreviven a un reinicio.
 - Pendiente del dueño: contratar el servidor. Sin él, una foto cambiada en el Creador solo llega a la app armándola de nuevo.

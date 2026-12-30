@@ -2,7 +2,9 @@
 // Uso: node tests/instalada.mjs programa.exe | node tests/instalada.mjs app.apk
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { _android, chromium } from "playwright";
 import { button, register } from "./util.mjs";
@@ -150,7 +152,7 @@ assert.equal(await button(page, "Abrir caso").count(), 0);
 await photo("otra-cuenta");
 assert.deepEqual(page.errors, []);
 
-// Al final, el cuadro de impresión del sistema, que detiene la página.
+// Al final, imprimir: Windows abre el PDF y Android su cuadro del sistema.
 await button(page, windows ? "Mi Cuenta" : "Perfil")
   .first()
   .click();
@@ -161,18 +163,26 @@ await page.getByLabel("Correo electrónico").fill("vip@example.org");
 await page.getByLabel("Contraseña", { exact: true }).fill(password);
 await button(page, "Entrar a Black Cypher").click();
 await button(page, "Ver expediente").click();
-void button(page, "Imprimir todos")
+await button(page, "Imprimir todos").click();
+void page
+  .locator("dialog .print")
   .click()
   .catch(() => {});
 await sleep(6000);
 await photo("imprimir");
-const shown = windows
-  ? execFileSync("powershell", [
-      "-NoProfile",
-      "-Command",
-      `Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; $w=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Window); [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants,$w) | % { $_.Current.Name }`,
-    ]).toString()
-  : adb("shell", "dumpsys", "activity", "top").toString();
-assert.match(shown, windows ? /print|imprimir/i : /printspooler/);
-console.log("ok · cuadro de impresión abierto");
+if (windows) {
+  const pdf = readdirSync(tmpdir()).filter((x) =>
+    /^Black-Cypher-\d+\.pdf$/.test(x),
+  );
+  assert.equal(pdf.length, 1, "un PDF");
+  const pages = readFileSync(join(tmpdir(), pdf[0]), "latin1").match(
+    /\/Type\s*\/Page\b/g,
+  );
+  assert.equal(pages?.length, 2, "una hoja por papel");
+} else
+  assert.match(
+    adb("shell", "dumpsys", "activity", "top").toString(),
+    /printspooler/,
+  );
+console.log("ok · los papeles salen a imprimir");
 process.exit(0);

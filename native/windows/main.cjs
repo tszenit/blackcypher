@@ -1,4 +1,5 @@
-const { app, BrowserWindow, dialog, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
+const { writeFile } = require("node:fs/promises");
 const { join } = require("node:path");
 
 const www = (name) => join(__dirname, "..", "www", name);
@@ -17,6 +18,24 @@ const pass = (args) =>
     .join(" ")
     .match(/cl\.blackcypher\.app:\/\/entrar\/?\?clave=([0-9a-f]+)/)?.[1];
 
+// El cuadro de Windows no muestra vista previa y sin impresora no aparece. Se arma el PDF
+// y se abre en el visor del equipo, que permite revisar, guardar e imprimir.
+ipcMain.on("print", async ({ sender }) => {
+  try {
+    const file = join(app.getPath("temp"), `Black-Cypher-${Date.now()}.pdf`);
+    await writeFile(
+      file,
+      await sender.printToPDF({
+        preferCSSPageSize: true,
+        printBackground: true,
+      }),
+    );
+    if (await shell.openPath(file)) shell.showItemInFolder(file);
+  } catch (error) {
+    dialog.showErrorBox("No pudimos preparar el PDF", String(error.message));
+  }
+});
+
 function start() {
   const window = new BrowserWindow({
     width: 1440,
@@ -30,6 +49,7 @@ function start() {
       sandbox: true,
       contextIsolation: true,
       spellcheck: false,
+      preload: join(__dirname, "preload.cjs"),
     },
   });
   window.once("ready-to-show", () => window.show());
