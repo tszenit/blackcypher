@@ -8,8 +8,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modo: [salir, quieto]
-        vez: [1, 2, 3]
+        modo: [salir]
+        vez: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -35,7 +35,7 @@ try {
     }
   }
   for (let i = 1; ; i++) {
-    await register(page, "V" + i, `v${i}@example.org`, "clave-de-prueba");
+    await register(page, "Vecino" + i, `v${i}@example.org`, "clave-de-prueba");
     say(i, "cuenta");
     await button(page, "Perfil").first().click();
     await button(page, "Cerrar sesión").waitFor();
