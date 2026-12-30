@@ -1,0 +1,33 @@
+name: Diagnóstico temporal
+on: { push: { paths: [.github/workflows/diagnostico.yml] } }
+permissions: { contents: read, actions: read }
+jobs:
+  telefono:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        modo: [salir, quieto]
+        vez: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/download-artifact@v4
+        with:
+          name: apps
+          path: apps
+          run-id: 52769042782
+          github-token: ${{ github.token }}
+      - run: npm ci
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: node tests/diagnostico.mjs ${{ matrix.modo }}
+      - if: always()
+        run: echo "ANFITRIÓN"; sudo dmesg | grep -iE "segfault|oom|killed|qemu|trap" | tail -8; free -m; ls /tmp/android-runner 2>/dev/null
