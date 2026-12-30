@@ -8,8 +8,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modo: [teclado]
-        vez: [1, 2]
+        modo: [abrir]
+        vez: [1, 2, 3]
         gpu: [swiftshader_indirect]
         api: [33, 34, 35]
     steps:
