@@ -101,7 +101,36 @@ setTimeout(() => {
   console.log("SIN TERMINAR en 8 minutos");
   process.exit(1);
 }, 480000).unref();
-if (!windows) adb("install", "-r", file);
+if (!windows) {
+  adb("root");
+  adb("wait-for-device");
+  adb("install", "-r", file);
+  // Google Play Services se reinicia solo al actualizarse y no debe llevarse la app.
+  const pid = () => adb("shell", `pidof ${id} || true`).toString().trim();
+  adb("shell", "am", "start", "-W", "-n", id + "/.MainActivity");
+  const before = pid();
+  for (let i = 0; i < 16; i++) {
+    await sleep(700);
+    if (i % 2)
+      adb(
+        "shell",
+        "kill -9 $(pidof com.google.android.gms.persistent com.google.android.gms) || true",
+      );
+    else
+      console.log(
+        "enganches:",
+        adb(
+          "shell",
+          `dumpsys activity providers | grep -B12 -A12 FontsProvider | grep ${id} | head -3 || true`,
+        )
+          .toString()
+          .trim() || "ninguno",
+      );
+  }
+  assert.ok(before, "la app abrió");
+  assert.equal(pid(), before, "la app se cerró con los servicios de Google");
+  console.log("ok · sobrevive al reinicio de Google Play Services");
+}
 await launch();
 await button(page, "Crear mi cuenta").waitFor();
 await photo("inicio");
