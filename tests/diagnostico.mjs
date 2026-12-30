@@ -21,7 +21,31 @@ device.setDefaultTimeout(60000);
 const page = await (await device.webView({ pkg: id })).page();
 page.setDefaultTimeout(30000);
 await button(page, "Crear mi cuenta").waitFor();
-const gone = (e) => {
+const off = {
+  mascara: ".sky{-webkit-mask-image:none!important;mask-image:none!important}",
+  fondo: ".sky{display:none!important}",
+  ruido: "body::after{display:none!important}",
+  todo: ".sky,body::after,body::before{display:none!important}*{filter:none!important;backdrop-filter:none!important;box-shadow:none!important}",
+}[mode];
+if (off) await page.addStyleTag({ content: off });
+const gone = async (e) => {
+  await Promise.race([
+    sleep(5000),
+    page
+      .evaluate(() => {
+        const r = document
+          .querySelector("[name=terms]")
+          ?.getBoundingClientRect();
+        return JSON.stringify([
+          innerHeight,
+          visualViewport?.height,
+          r?.top,
+          scrollY,
+          document.hidden,
+        ]);
+      })
+      .then((x) => say("pantalla", x)),
+  ]).catch(() => {});
   say("CAYÓ", mode, e.message.split("\n")[0]);
   process.exit(1);
 };
@@ -51,5 +75,5 @@ try {
         .click();
   }
 } catch (e) {
-  gone(e);
+  await gone(e);
 }
