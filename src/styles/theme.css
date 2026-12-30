@@ -437,18 +437,9 @@ nav .indicator {
   padding: 9px;
 }
 .photo {
-  background-size: 201% 201%;
+  background-size: 100% 100%;
   border-radius: 10px;
   min-height: 145px;
-}
-.tower {
-  background-position: right top;
-}
-.office {
-  background-position: left bottom;
-}
-.room {
-  background-position: right bottom;
 }
 .thumb {
   width: 50px;
@@ -664,16 +655,6 @@ progress::-webkit-progress-value {
     grid-template-columns: 1fr;
     gap: 24px;
   }
-  .products .photo {
-    aspect-ratio: 1.65;
-    background-size: 201% auto;
-  }
-  .products .letter {
-    background-position: 0 14%;
-  }
-  .products .tower {
-    background-position: 100% 13%;
-  }
   .products .product h2 {
     font-size: 25px;
   }
@@ -690,12 +671,6 @@ progress::-webkit-progress-value {
   .products:has(> :only-child) .product {
     grid-template-columns: 40% 1fr;
     align-items: center;
-  }
-  .products:has(> :only-child) .photo {
-    background-size: 201% 201%;
-  }
-  .products:has(> :only-child) .letter {
-    background-position: 0 0;
   }
 }
 @media (max-width: 600px) {

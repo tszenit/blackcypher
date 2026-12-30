@@ -1,8 +1,18 @@
 .photo,
 .sky,
 .case-art {
-  background-image: url(/atlas.png);
+  background-image: url(/sobre-negro.webp);
   background-repeat: no-repeat;
+}
+.sky,
+.tower {
+  background-image: url(/torre.webp);
+}
+.office {
+  background-image: url(/oficina.webp);
+}
+.room {
+  background-image: url(/sala.webp);
 }
 .gate {
   display: grid;
@@ -21,7 +31,7 @@
 }
 .sky {
   background-position: right top;
-  background-size: max(201%, 664px) auto;
+  background-size: max(100%, 332px) auto;
   position: absolute;
   inset: 0 0 auto;
   height: 330px;
@@ -65,7 +75,7 @@
     opacity: 1;
     -webkit-mask-image: none;
     mask-image: none;
-    background-size: max(201%, 202dvh, 1680px) auto;
+    background-size: max(100%, 101dvh, 840px) auto;
     background-position: right top;
   }
   .skyCaption {
@@ -95,8 +105,8 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-size: 155% auto;
-  background-position: -43% 21%;
+  background-size: 78% auto;
+  background-position: 105% calc(92px - 32.5vw);
 }
 .case-art:before {
   background:
@@ -168,8 +178,8 @@ button:focus-visible {
     width: 100%;
   }
   .case-art {
-    background-position: left 12%;
-    background-size: 201% auto;
+    background-position: left calc(53px - 24vw);
+    background-size: 100% auto;
   }
   .case-art:before {
     background: linear-gradient(

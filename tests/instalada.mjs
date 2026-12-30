@@ -202,16 +202,23 @@ assert.equal(await button(page, "Abrir caso").count(), 0);
 await photo("otra-cuenta");
 assert.deepEqual(page.errors, []);
 
+// Salir y entrar varias veces: el fondo del ingreso, muy grande, llegó a tumbar el teléfono.
+for (let i = 0; i < 10; i++) {
+  await button(page, windows ? "Mi Cuenta" : "Perfil")
+    .first()
+    .click();
+  await button(page, "Cerrar sesión").click();
+  await sleep(1500);
+  if (!(await button(page, "Entrar a Black Cypher").count()))
+    await button(page, "Iniciar sesión").first().click();
+  await page.getByLabel("Correo electrónico").fill("vip@example.org");
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
+  await button(page, "Entrar a Black Cypher").click();
+  await button(page, "Ver expediente").waitFor();
+}
+console.log("ok · diez salidas y entradas");
+
 // Al final, imprimir: Windows abre el PDF y Android su cuadro del sistema.
-await button(page, windows ? "Mi Cuenta" : "Perfil")
-  .first()
-  .click();
-await button(page, "Cerrar sesión").click();
-if (!(await button(page, "Entrar a Black Cypher").count()))
-  await button(page, "Iniciar sesión").first().click();
-await page.getByLabel("Correo electrónico").fill("vip@example.org");
-await page.getByLabel("Contraseña", { exact: true }).fill(password);
-await button(page, "Entrar a Black Cypher").click();
 await button(page, "Ver expediente").click();
 await button(page, "Imprimir todos").click();
 void page
