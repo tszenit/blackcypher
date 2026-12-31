@@ -177,31 +177,11 @@ if (!windows) {
   // El primer Atrás vuelve a la lista y el segundo pregunta antes de salir del caso. Se espera cada
   // pantalla: un toque de más en un equipo lento cerraría la pregunta.
   const ask = page.getByRole("heading", { name: /¿Estás seguro/ });
-  const entry = page
+  adb("shell", "input", "keyevent", "4");
+  await page
     .locator(".files")
-    .getByRole("button", { name: /^Registro de puertas/ });
-  let lost = 0;
-  await page.evaluate(() => {
-    window.trace = [];
-    for (const t of ["popstate", "keydown", "blur", "focus"])
-      addEventListener(t, () => window.trace.push(t + "@" + Math.round(performance.now())), true);
-  });
-  for (let i = 0; i < 20; i++) {
-    adb("shell", "input", "keyevent", "4");
-    try {
-      await entry.waitFor({ timeout: 6000 });
-    } catch {
-      lost++;
-      console.log("ok · PERDIDO", i,
-        JSON.stringify(await page.evaluate(() => [window.trace.splice(0), history.length, history.state, innerWidth, matchMedia("(max-width: 720px)").matches, document.querySelector("main")?.innerText.slice(0, 120)])),
-        adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; logcat -d | grep ATRAS | tail -4") + "");
-      if (await ask.count()) await button(page, "Seguir investigando").click();
-      else adb("shell", "input", "keyevent", "4");
-      await entry.waitFor({ timeout: 9000 });
-    }
-    if (i < 19) { await entry.click(); await page.getByRole("heading", { name: "Registro de puertas", level: 1 }).waitFor(); }
-  }
-  console.log("ok · veinte Atrás, perdidos:", lost);
+    .getByRole("button", { name: /^Registro de puertas/ })
+    .waitFor();
   adb("shell", "input", "keyevent", "4");
   await ask.waitFor();
   await photo("atras");
