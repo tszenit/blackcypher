@@ -164,4 +164,7 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - Con los pagos sin activar, la ventana de compra lo dice de entrada y no deja pagar. Antes el error salía después de llenar la dirección. Lo cubre tests/portada.mjs.
 - La pestaña activa del panel ya no pierde contraste al pasar el puntero.
 - Ensayo con el caso real en un servidor vacío: registro, propietario, importación, publicación, cambio de foto y reinicio, sin errores.
-- Pendiente del dueño: crear el servicio con su cuenta y tarjeta, y asignarse como propietario. Después se arman las apps conectadas con BC_URL.
+- El dueño creó el servicio. Desde afuera responde, exige el origen y oculta el panel a quien no es dueño.
+- La versión 1.6.0 es la primera conectada (BC_URL). No trae el caso ni el panel adentro. La de escritorio abrió el servidor real en Linux; falta abrir la de Android y la de Windows en un equipo.
+- En Android 14 virtual, Atrás no respondía a veces: la pantalla de inicio del emulador se colgaba y su aviso recibía el toque. En los otros tres equipos no se perdió ninguno de 39. La prueba oculta ahora esos avisos.
+- Pendiente del dueño: importar y publicar el caso en el panel.
