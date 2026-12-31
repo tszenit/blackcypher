@@ -174,12 +174,15 @@ await page
   .waitFor();
 await photo("documento");
 if (!windows) {
-  // El botón Atrás del teléfono pregunta antes de salir del caso.
+  // El primer Atrás vuelve a la lista y el segundo pregunta antes de salir del caso. Se espera cada
+  // pantalla: un toque de más en un equipo lento cerraría la pregunta.
   const ask = page.getByRole("heading", { name: /¿Estás seguro/ });
-  for (let i = 0; i < 3 && !(await ask.count()); i++) {
-    adb("shell", "input", "keyevent", "4");
-    await sleep(900);
-  }
+  adb("shell", "input", "keyevent", "4");
+  await page
+    .locator(".files")
+    .getByRole("button", { name: /^Registro de puertas/ })
+    .waitFor();
+  adb("shell", "input", "keyevent", "4");
   await ask.waitFor();
   await photo("atras");
   // Otro Atrás seguido cierra la pregunta; el siguiente la vuelve a mostrar.
