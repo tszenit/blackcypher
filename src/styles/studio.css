@@ -5,13 +5,14 @@
   background-repeat: no-repeat;
 }
 .sky,
-.tower {
+.photo.tower {
   background-image: url(/torre.webp);
 }
-.office {
+.photo.office {
   background-image: url(/oficina.webp);
 }
-.room {
+/* Con .photo: el escritorio del caso también se llama room. */
+.photo.room {
   background-image: url(/sala.webp);
 }
 .gate {

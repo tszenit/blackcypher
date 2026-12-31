@@ -405,6 +405,17 @@ try {
       if (phone) {
         await page.goBack();
         await page.locator(".files").waitFor();
+        // Ninguna foto detrás del escritorio: una vez se coló ahí la de la cámara.
+        assert.equal(
+          await page
+            .locator(".expediente")
+            .evaluate((el) =>
+              [el, ...el.querySelectorAll(".room, .desk, .desk > *")].some(
+                (x) => getComputedStyle(x).backgroundImage.includes("url("),
+              ),
+            ),
+          false,
+        );
       }
       await page.goBack();
       await ask.waitFor();

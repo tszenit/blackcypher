@@ -168,3 +168,4 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - La versión 1.6.0 es la primera conectada (BC_URL). No trae el caso ni el panel adentro. La de escritorio abrió el servidor real en Linux; falta abrir la de Android y la de Windows en un equipo.
 - En Android 14 virtual, Atrás no respondía a veces: la pantalla de inicio del emulador se colgaba y su aviso recibía el toque. En los otros tres equipos no se perdió ninguno de 39. La prueba oculta ahora esos avisos.
 - Pendiente del dueño: importar y publicar el caso en el panel.
+- La foto de una cámara aparecía detrás del escritorio de todos los expedientes desde la 1.5.4: su estilo `.room` coincidía con el del escritorio. Ahora esas fotos exigen `.photo` y tests/expediente.mjs lo comprueba. En el servidor real se corrige con Manual Deploy, sin reinstalar las apps.
