@@ -34,10 +34,11 @@ public class MainActivity extends BridgeActivity {
                 WebView view = getBridge().getWebView();
                 WebBackForwardList steps = view.copyBackForwardList();
                 int at = steps.getCurrentIndex();
+                android.util.Log.i("cl.blackcypher.app", "ATRAS at=" + at + " de " + steps.getSize() + " foco=" + hasWindowFocus());
                 if (at > 0 && steps.getItemAtIndex(at - 1).getUrl().equals(view.getUrl())) {
                     // goBack() se salta los pasos agregados sin tocar la pantalla: el segundo
                     // Atrás seguido no haría nada. Pedido desde la página sí cuenta.
-                    view.evaluateJavascript("history.back()", null);
+                    view.evaluateJavascript("history.back()", (r) -> android.util.Log.i("cl.blackcypher.app", "ATRAS js=" + r));
                     return;
                 }
                 setEnabled(false);
