@@ -53,6 +53,7 @@ export function Checkout({
       live = false;
     };
   }, [c.id, kind, applied]);
+  const closed = config?.webpay === "" && quote?.total !== 0;
   async function pay(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || !quote) return;
@@ -93,6 +94,11 @@ export function Checkout({
     >
       <form className="stack checkout" onSubmit={pay}>
         <b>{label(c)}</b>
+        {closed && (
+          <p role="status" className="accent">
+            Las ventas abren pronto. Por ahora no se puede pagar.
+          </p>
+        )}
         {kind === "kit" && (
           <>
             <div className="kit-photo" />
@@ -194,7 +200,11 @@ export function Checkout({
           </small>
         )}
         {error && <p role="alert">{error}</p>}
-        <Button type="submit" className="primary" disabled={busy || !quote}>
+        <Button
+          type="submit"
+          className="primary"
+          disabled={busy || !quote || closed}
+        >
           <CreditCard size={18} />
           {busy
             ? "Conectando…"

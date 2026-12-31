@@ -15,7 +15,7 @@ const port = 39159,
   url = "http://127.0.0.1:" + port,
   password = "clave-de-prueba",
   { dir, clean } = temporary(),
-  stop = await serve(port, dir),
+  stop = await serve(port, dir, { WEBPAY_ENV: "off" }),
   b = await browser();
 try {
   const ana = client(port),
@@ -69,6 +69,10 @@ try {
     before = await photo.evaluate((img) => img.src);
   }
   assert.equal(await photo.evaluate((img) => img.naturalWidth), 512);
+  // Con los pagos sin activar, el cliente lo sabe antes de llenar nada.
+  await eli.locator(".product button").last().click();
+  await eli.getByText("Las ventas abren pronto").waitFor();
+  assert.ok(await button(eli, "Pagar con Webpay").isDisabled());
   assert.deepEqual([...eli.errors, ...boss.errors], []);
   console.log("La foto nueva llega sola a la app abierta.");
 } finally {

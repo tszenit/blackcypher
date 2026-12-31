@@ -6,12 +6,11 @@ El servidor guarda cuentas, casos, compras y archivos. Sin él no hay ventas ni 
 
 `render.yaml` ya describe el servicio: imagen, disco de 5 GB, revisión de salud y variables. El plan más chico con disco es Starter. Revisa el precio vigente en https://render.com/pricing antes de aceptar.
 
-1. Crea una cuenta en https://render.com con tu GitHub y agrega una tarjeta.
-2. Elige New, Blueprint, el repositorio `blackcypher` y la rama con este archivo. Deja vacías las variables que pida y confirma.
-   En `FREE_EMAILS` escribe tu propio correo si quieres jugar todo sin pagar.
-3. Cuando diga Live, abre la dirección `https://….onrender.com`, crea tu cuenta y copia tu código de investigador.
+1. Abre [Crear el servidor en Render](https://render.com/deploy?repo=https://github.com/tszenit/blackcypher). Entra con tu GitHub, autoriza el repositorio y agrega una tarjeta.
+2. En `FREE_EMAILS` escribe tu propio correo si quieres jugar todo sin pagar. Las claves de pagos, Google y correo se agregan después, en Environment. Pulsa Deploy Blueprint. Tarda unos minutos.
+3. Cuando diga Live, abre la dirección `https://….onrender.com`, crea tu cuenta con ese mismo correo y copia tu código de investigador.
 4. En la pestaña Shell del servicio ejecuta `node server.mjs owner`, pega el código, revisa tu nombre y correo y escribe CONFIRMAR. Vuelve a entrar y abre `/panel`.
-5. En el panel importa el JSON privado del caso, sube los audios y videos, y completa los datos legales en Ajustes.
+5. En Casos pulsa Importar JSON, elige el archivo privado del caso y pulsa Guardar borrador. Sube los audios y videos, y completa los datos legales en Ajustes. El caso se ve en la app solo cuando pulsas Publicar y Confirmar.
 6. Dominio: en Settings, Custom Domains agrega `app.blackcypher.cl`, copia el registro que indique en donde compraste el dominio y, cuando esté verificado, define `APP_ORIGIN=https://app.blackcypher.cl`. Desde ese momento solo responde esa dirección.
 
 Un cambio en GitHub no se publica solo: se pulsa Manual Deploy. El disco conserva los datos entre versiones. Comprueba en la cuenta que las copias diarias del disco estén activas y prueba una restauración.

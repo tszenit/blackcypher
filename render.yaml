@@ -16,23 +16,8 @@ services:
     envVars:
       - key: TRUST_PROXY
         value: cf-connecting-ip
-      # Vacías al comienzo. Se completan en Render, nunca en el repositorio.
-      - key: APP_ORIGIN
-        sync: false
-      # Correos, separados por coma, que juegan todos los casos sin pagar.
+      # Correos, separados por coma, que juegan todos los casos sin pagar. Es lo único que se pide al crear.
       - key: FREE_EMAILS
         sync: false
-      - key: WEBPAY_ENV
-        sync: false
-      - key: WEBPAY_CODE
-        sync: false
-      - key: WEBPAY_KEY
-        sync: false
-      - key: MAIL_KEY
-        sync: false
-      - key: MAIL_FROM
-        sync: false
-      - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_CLIENT_SECRET
-        sync: false
+      # APP_ORIGIN y las claves de Webpay, Google y correo se agregan después en Environment.
+      # Nunca van en el repositorio. La lista está en DESPLIEGUE.md.

@@ -157,3 +157,11 @@ La versión 1.1 sustituye la tienda y ejemplos de 1.0 por un catálogo gratuito 
 - En Windows, imprimir arma un PDF y lo abre en el visor del equipo: tiene vista previa y sirve sin impresora.
 - .github/workflows/apps.yml instala el .exe en Windows y el .apk en Android, crea cuentas, abre el caso, lo cierra, lo retoma e imprime. Además levanta el servidor como en Render y comprueba que los datos sobreviven a un reinicio.
 - Pendiente del dueño: contratar el servidor. Sin él, una foto cambiada en el Creador solo llega a la app armándola de nuevo.
+
+## Hito 28 · Servidor listo para crear (31-12-2026)
+
+- El dueño aprobó crear el servidor en Render y confirmó los precios. Render pide un solo dato, `FREE_EMAILS`; las claves de pagos, Google y correo se agregan después.
+- Con los pagos sin activar, la ventana de compra lo dice de entrada y no deja pagar. Antes el error salía después de llenar la dirección. Lo cubre tests/portada.mjs.
+- La pestaña activa del panel ya no pierde contraste al pasar el puntero.
+- Ensayo con el caso real en un servidor vacío: registro, propietario, importación, publicación, cambio de foto y reinicio, sin errores.
+- Pendiente del dueño: crear el servicio con su cuenta y tarjeta, y asignarse como propietario. Después se arman las apps conectadas con BC_URL.
